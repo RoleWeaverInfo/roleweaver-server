@@ -1,12 +1,14 @@
 """Persistent-world import drafts. Analysis never executes a module's scripts."""
 
 import hashlib
+import copy
 import re
 from pathlib import Path
 
 from .module_reader.analysis import Resources, build_report
 from .module_reader.analysis_formats import decode, gff
 from .store import DEFAULT_NPC
+from . import module_merchants
 
 MODES = ("original", "ai", "both")
 PROFILE_FIELDS = ("name", "role", "personality", "voice", "lore", "boundaries")
@@ -88,6 +90,8 @@ def analyse(path, config, progress=lambda text: None):
     report["warnings"].append(
         "Override folders, NWSync and external databases need administrator review; resource precedence is not simulated."
     )
+    report["native_stores"], store_tags = module_merchants.stores(res)
+    merchant_cache = {}
     rows = []
     for char in report["characters"]:
         key = char["source"]
@@ -127,6 +131,7 @@ def analyse(path, config, progress=lambda text: None):
                 "Existing Role Weaver binding: review manually to avoid double integration"
             )
         conversation = char["conversation"]
+        doc = {}
         if conversation:
             try:
                 raw, origin = res.get(conversation, 2029)
@@ -156,6 +161,11 @@ def analyse(path, config, progress=lambda text: None):
             lore=char["description"][:6000],
             boundaries="Keep unrevealed quest branches secret. Use only observed dialogue, approved knowledge and player-specific memories. Quest choices and rewards remain in the original dialogue menus.",
         )
+        merchant_key = (conversation, original)
+        if merchant_key not in merchant_cache:
+            merchant_cache[merchant_key] = module_merchants.detect(
+                doc, original, res, store_tags
+            )
         rows.append(
             dict(
                 id=npc_id,
@@ -169,6 +179,7 @@ def analyse(path, config, progress=lambda text: None):
                 profile=profile,
                 ai_only_blockers=sorted(set(blockers)),
                 issues=conversion_issues,
+                merchant=copy.deepcopy(merchant_cache[merchant_key]),
             )
         )
     if len({r["id"] for r in rows}) != len(rows):
@@ -228,8 +239,27 @@ def validate_review(value, previous):
             profile[key] = text
         if not profile["name"].strip():
             raise ValueError("Character name is required")
+        merchant = dict(base.get("merchant", {}))
+        if merchant:
+            settings = module_merchants.config(
+                row.get("merchant", merchant).get("settings")
+            )
+            expected = dict(merchant["settings"], enabled=settings["enabled"])
+            if settings != expected or (
+                settings["enabled"] and not merchant["verified"]
+            ):
+                raise ValueError(
+                    "Use the verified native store mapping; custom stores require manual integration"
+                )
+            merchant["settings"] = settings
         rows.append(
-            dict(base, enabled=row["enabled"], mode=row["mode"], profile=profile)
+            dict(
+                base,
+                enabled=row["enabled"],
+                mode=row["mode"],
+                profile=profile,
+                **({"merchant": merchant} if merchant else {}),
+            )
         )
     if sum(r["enabled"] for r in rows) > 1000:
         raise ValueError(

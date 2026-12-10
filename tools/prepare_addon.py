@@ -31,6 +31,7 @@ INCLUDES = (
     "rw_cp_ui",
     "rw_address",
     "rw_shopcore",
+    "rw_native_shop",
     "rw_chat_inc",
     "rw_creature",
     "rw_talk_inc",

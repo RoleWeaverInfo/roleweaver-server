@@ -139,6 +139,21 @@ object RWCurrentTalk(object pc)
     return npc;
 }
 
+int RWApplyImportMode(object npc, string mode, string revision)
+{
+    if(GetLocalString(npc,"rw_import_profile")=="" || GetStringLength(revision)!=24
+        || (mode!="original" && mode!="both" && !(mode=="ai" && GetLocalInt(npc,"rw_import_ai_safe")))) return FALSE;
+    string previous=GetLocalString(npc,"rw_import_revision");
+    // The first acknowledgement of the exported mode must not cancel the
+    // selection just made by clicking an AI-only NPC. Changed permissions or
+    // profiles still invalidate old turns; duplicate acknowledgements do not.
+    if(GetLocalString(npc,"rw_dialog_mode")!=mode || (previous!="" && previous!=revision))
+        SetLocalInt(npc,"rw_epoch",GetLocalInt(npc,"rw_epoch")+1);
+    SetLocalString(npc,"rw_dialog_mode",mode);
+    SetLocalString(npc,"rw_import_revision",revision);
+    return TRUE;
+}
+
 // Install only on explicitly bound creatures; restore on unbind.
 void RWInstallTalk(object npc)
 {

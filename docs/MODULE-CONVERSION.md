@@ -54,6 +54,32 @@ from the existing AUTO / Paused / DM controls.
 
 ## Build and install a separate test copy
 
+### Native AI merchants
+
+New imports detect simple native shop scripts, including compiled-only scripts,
+and associate them with a unique store already placed in the module. The character
+review shows the store tag and an **AI merchant** checkbox, enabled by default
+where verified. Save and apply the review, then export using the updated bridge.
+Use **Both** for merchants whose native dialogue performs shop or quest actions.
+
+Players can select **Talk freely with AI**, ask “What swords do you sell?”, then
+“Show me your wares.” The NPC describes a live stock snapshot and opens its original
+store for the speaking player. Ordinary story questions should stay conversational.
+Stock snapshots are capped at 100 entries and identify when more goods are omitted.
+Exact prices appear in the native store window; the original store retains its
+stock, infinite-item flags, markups, buy/sell rules, hooks and transactions. This
+integration does not restock, replace or edit native stores, or add AI discounts.
+
+Automatic mapping requires a simple compiled opener and an unconditional dialogue
+path without intervening quest actions. Conditional access, custom handlers,
+dynamic stores, multiple/ambiguous tags and unresolved scripts stay on native
+dialogue and are flagged for manual integration. Supplied source alone does not
+grant store access. Disabling the checkbox or selecting Original mode prevents AI
+store access without removing the original shop. Older saved imports must be
+reimported to discover merchants; preserve/export profile edits before doing so.
+
+### Export and test
+
 1. Update the Addon service and rebuild/install its bridge scripts using your
    server's matching NWNX headers and world-specific `rw_settings.nss`. The new
    include is `bridge/rw_import.nss`; changes to shared includes also require
@@ -119,3 +145,12 @@ database backups remain the server administrator's responsibility.
 Rollback: during maintenance, restore the original module and the bridge files
 from before deployment. Existing quest scripts and campaign data were never
 rewritten by conversion. Saved imported profiles can remain inactive for review.
+
+## Authored PW test world
+
+[Briarford Watch](PW-CONVERSION-TEST-WORLD.md) provides two connected areas,
+six characters, a native quest, a stocked merchant and a respawning opponent.
+Its builder produces source-backed and compiled-only originals plus converted
+copies, with a multiplayer acceptance checklist. Use this isolated fixture to
+check native quest preservation, dialogue memory and the three conversation modes
+before converting an existing persistent world.

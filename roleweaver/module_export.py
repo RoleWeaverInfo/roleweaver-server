@@ -151,6 +151,11 @@ def prepare_dialogue(name, raw, resolver):
                     {
                         "Text": (12, text(label)),
                         "Script": (11, action.encode()),
+                        "Quest": (10, b""),
+                        "QuestEntry": (4, 0),
+                        # NWN requires Delay on replies too; omitting it can
+                        # make BeginConversation reject the whole dialogue.
+                        "Delay": (4, 0xFFFFFFFF),
                         "EntriesList": (15, []),
                     },
                 )
@@ -280,6 +285,12 @@ def export_bundle(source, review, config, output, progress=lambda text: None):
             set_local(fields, name, value)
         set_local(fields, "rw_import_template", int(row["kind"] == "blueprint"), 1)
         set_local(fields, "rw_import_ai_safe", int(not row["ai_only_blockers"]), 1)
+        merchant = row.get("merchant", {}).get("settings", {})
+        if merchant.get("enabled"):
+            set_local(fields, "rw_native_store", merchant["tag"])
+            set_local(fields, "rw_native_buy", merchant["buy_adjust"], 1)
+            set_local(fields, "rw_native_sell", merchant["sell_adjust"], 1)
+            set_local(fields, "rw_native_shop", int(mode != "original"), 1)
         cast.append(row["id"])
     if not cast:
         raise ValueError("Select at least one character")

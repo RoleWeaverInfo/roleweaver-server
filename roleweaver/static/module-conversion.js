@@ -32,6 +32,8 @@
       <label><input id="mi-enabled" type="checkbox" style="width:auto"> Include this character</label>
       <label for="mi-mode">Character conversation mode</label><select id="mi-mode"><option value="inherit">Use world default</option><option value="original">Original dialogue only</option><option value="ai">AI conversations only</option><option value="both">Both</option></select>
       <p id="mi-blockers" role="status"></p>
+      <label><input id="mi-merchant" type="checkbox" style="width:auto"> AI merchant: describe live stock and open the original store</label>
+      <p id="mi-merchant-info" class="muted"></p>
       <div class="grid" id="mi-profile"></div>
       <details><summary>Original dialogue evidence — may contain secrets</summary><p>These branches are review material, not automatically known facts. Reached lines enter each player's conversation memory during play. Add reviewed background to NPC knowledge above.</p><pre id="mi-dialogue" style="white-space:pre-wrap;max-height:25rem;overflow:auto"></pre></details>
     </div>
@@ -103,6 +105,9 @@
     $('mode').value = row.mode;
     $('mode').querySelector('option[value="ai"]').disabled = !!row.ai_only_blockers.length;
     $('blockers').textContent = [...row.issues, ...row.ai_only_blockers].join(' · ');
+    $('merchant').checked = !!row.merchant?.settings.enabled;
+    $('merchant').disabled = !row.merchant?.verified;
+    $('merchant-info').textContent = row.merchant ? row.merchant.note + (row.merchant.verified ? ' Store: ' + row.merchant.settings.tag + '. Native prices, buy/sell rules and quest scripts are preserved. Save and apply to update the running world; use the updated bridge when exporting.' : '') : 'Import the original module again to detect native merchants.';
     for (const field of fields) $('profile-' + field).value = row.profile[field];
     const dialogue = report.dialogues.find(d => d.id === row.conversation);
     $('dialogue').textContent = dialogue ? dialogue.lines.map(line => `${line.id} · ${line.role}${line.action ? ' · action ' + line.action : ''}${line.quest ? ' · quest ' + line.quest : ''}\n${line.text}`).join('\n\n') : 'No resolved dialogue. Add reviewed background information above.';
@@ -158,6 +163,7 @@
   $('refresh').onclick = () => task(list);
   $('retry').onclick = () => task(async () => status(await request('/analyse', {id})));
   $('filter').oninput = characters; $('npc').onchange = character;
+  $('merchant').onchange = () => { current().merchant.settings.enabled = $('merchant').checked; markDirty(); };
   $('default').onchange = () => { review.default_mode = $('default').value; markDirty(); };
   $('enabled').onchange = () => { current().enabled = $('enabled').checked; markDirty(); };
   $('mode').onchange = () => { current().mode = $('mode').value; markDirty(); };

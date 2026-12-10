@@ -268,6 +268,15 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
         available = actions.choices(
             self.action_config, npc, self.config.get("world_id", "")
         )
+        if state.get("import_profile"):
+            available = [a for a in available if not a["id"].startswith("shop:")]
+            if listener and self.shop_context(npc).get("available"):
+                available.append(
+                    dict(
+                        id="shop:open",
+                        description="Open my existing native store for this player when they ask to browse, trade, buy, or see my wares. For questions about what I stock, describe the supplied live inventory; do not open the store for unrelated personal/story questions.",
+                    )
+                )
         if (
             listener
             and state.get("follow_protocol") == 1
@@ -454,6 +463,8 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
             listener=listener,
             conversation_revision=self.conversation_revision,
         )
+        if kind == "shop" and self.states[npc].get("import_profile"):
+            fields["import_revision"] = self.states[npc].get("import_revision", "")
         if kind in ("lead", "shop", "follow") and not listener:
             raise ValueError(
                 "This action needs a player: ask the NPC in game to lead you or show its shop"
@@ -625,6 +636,27 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
         saved = self.action_config["npcs"].get(npc, actions.DEFAULT_POLICY)
         stock = self.shop_states.get(npc, {})
         state = self.states.get(npc, {})
+        if state.get("import_profile"):
+            policy = self.module_imports.merchant(npc)
+            ready = bool(
+                policy
+                and stock.get("native")
+                and stock.get("session") == state.get("session")
+                and stock.get("epoch") == state.get("epoch")
+                and time.monotonic() - stock.get("seen", 0) < 8
+                and stock.get("status") == "ready"
+                and stock.get("rules_revision") == state.get("import_revision")
+                and stock.get("store_tag") == policy.get("tag")
+            )
+            return dict(
+                native=True,
+                available=ready,
+                status=stock.get("status", "waiting for native store"),
+                items=stock.get("items", []) if ready else [],
+                truncated=bool(stock.get("truncated")),
+                haggle_rules=dict(merchants.DEFAULT_RULES, enabled=False),
+                pricing="This is the module's existing store. Describe only this live stock snapshot; a truncated list is not the full catalogue. Prices, buy/sell restrictions, discounts and transactions are controlled by the native store and its scripts. Exact prices are available in the store window; do not quote base item values, invent discounts or claim a completed purchase. Offer shop:open for browsing or trading. Native merchant stock is not editable by Role Weaver.",
+            )
         ready = (
             saved["enabled"]
             and saved["shop"]
@@ -662,9 +694,15 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
             items=event.get("items", [])[:100],
             rules_revision=event.get("rules_revision", ""),
             stock_revision=event.get("stock_revision", ""),
+            native=bool(event.get("native")),
+            epoch=event.get("epoch"),
+            store_tag=event.get("store_tag", ""),
+            truncated=bool(event.get("truncated")),
         )
 
     def sync_merchant(self, npc, event):
+        if event.get("import_profile"):
+            return  # Module conversion owns the native-store permission.
         if not self.action_status()["ready"]:
             return
         p = self.action_config["npcs"].get(npc, actions.DEFAULT_POLICY)

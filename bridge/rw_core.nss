@@ -268,6 +268,7 @@ void RWState(object npc)
     v = JsonObjectSet(v,"level",JsonInt(GetHitDice(npc)));
     v = JsonObjectSet(v,"npc_class",JsonInt(GetClassByPosition(1,npc)));
     v=JsonObjectSet(v,"merchant_enabled",JsonInt(GetLocalInt(npc,"rw_merchant_enabled")));
+    v=JsonObjectSet(v,"native_merchant_protocol",JsonInt(1));
     v=JsonObjectSet(v,"merchant_revision",JsonString(GetLocalString(npc,"rw_merchant_revision")));
     v=JsonObjectSet(v,"combat",JsonInt(!GetIsDead(npc) && GetIsInCombat(npc)));
     v=JsonObjectSet(v,"action_request",JsonString(GetLocalString(npc,"rw_action_request")));

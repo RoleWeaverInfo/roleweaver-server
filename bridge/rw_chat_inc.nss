@@ -178,7 +178,8 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     payload = JsonObjectSet(payload, "listener", JsonString(ObjectToString(speaker)));
     payload = JsonObjectSet(payload, "text", JsonString(text));
     payload = JsonObjectSet(payload, "speech_format", JsonInt(1));
-    if(GetLocalInt(npc,"rw_merchant_enabled")){RWEmit(RWShopSnapshot(npc));payload=JsonObjectSet(payload,"merchant_quote",RWShopQuote(npc,speaker));}
+    if(GetLocalString(npc,"rw_import_profile")!="")RWEmit(RWNativeShopSnapshot(npc));
+    else if(GetLocalInt(npc,"rw_merchant_enabled")){RWEmit(RWShopSnapshot(npc));payload=JsonObjectSet(payload,"merchant_quote",RWShopQuote(npc,speaker));}
     // Optional module-owned story context. Player text never selects a script.
     string storyHook = GetLocalString(m,"rw_story_context_hook");
     if (storyHook != "")

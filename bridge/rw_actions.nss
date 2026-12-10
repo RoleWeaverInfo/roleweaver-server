@@ -149,8 +149,13 @@ int RWStartAction(object npc,json cmd)
     else if(kind=="shop")
     {
         int ok=FALSE;
-        if(RWS(cmd,"target")=="open")ok=RWShopOpen(npc,StringToObject(listener));
-        if(RWS(cmd,"target")=="haggle")ok=RWShopHaggle(npc,StringToObject(listener));
+        if(GetLocalString(npc,"rw_import_profile")!="")
+        {if(RWS(cmd,"target")=="open")ok=RWNativeShopOpen(npc,StringToObject(listener),RWS(cmd,"import_revision"));}
+        else
+        {
+            if(RWS(cmd,"target")=="open")ok=RWShopOpen(npc,StringToObject(listener));
+            if(RWS(cmd,"target")=="haggle")ok=RWShopHaggle(npc,StringToObject(listener));
+        }
         if(!ok)return FALSE;
         SetLocalString(npc,"rw_action_request",RWS(cmd,"request"));SetLocalString(npc,"rw_action_kind","shop");
         SetLocalString(npc,"rw_action_status","shop opened");return TRUE;

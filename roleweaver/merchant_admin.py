@@ -43,6 +43,7 @@ class MerchantAdmin:
                     and not state.get("dead")
                     and not state.get("combat")
                     and self.shop_context(npc)["available"]
+                    and not state.get("import_profile")
                 )
                 rows.append(
                     dict(
@@ -67,6 +68,12 @@ class MerchantAdmin:
 
     def save_merchant_rules(self, npc, value, revision):
         self.store.get(npc)
+        if npc in self.module_imports.registry or self.states.get(npc, {}).get(
+            "import_profile"
+        ):
+            raise ValueError(
+                "Native merchant prices are controlled by the original module"
+            )
         if not self.action_config["npcs"].get(npc, {}).get("shop"):
             raise ValueError("Enable this NPC’s shop under Controlled Actions first")
         if revision != self.merchant_entry(npc)["revision"]:
@@ -85,6 +92,12 @@ class MerchantAdmin:
 
     def edit_merchant_stock(self, npc, operation, revision, item="", quantity=1):
         self.store.get(npc)
+        if npc in self.module_imports.registry or self.states.get(npc, {}).get(
+            "import_profile"
+        ):
+            raise ValueError(
+                "Native merchant stock is controlled by the original module"
+            )
         stock = self.shop_states.get(npc, {})
         if (
             not self.shop_context(npc)["available"]

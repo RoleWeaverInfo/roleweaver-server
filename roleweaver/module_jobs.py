@@ -328,6 +328,7 @@ class ModuleImports:
                     revision=secrets.token_hex(12),
                     conversation=row["conversation"],
                     template=row["kind"] == "blueprint",
+                    merchant=row.get("merchant", {}).get("settings"),
                 )
             from .module_policy import registry as validate_registry
 
@@ -359,6 +360,7 @@ class ModuleImports:
                             "import_mode",
                             dialogue_mode=registry[parent]["mode"],
                             import_revision=registry[parent]["revision"],
+                            native_merchant=self.merchant_wire(registry[parent]),
                         )
                         state["import_sent"] = time.monotonic()
                     except (ValueError, OSError):
@@ -408,6 +410,7 @@ class ModuleImports:
             import_profile=parent,
             import_revision=event.get("import_revision", ""),
             import_mode=event.get("dialogue_mode"),
+            native_merchant_protocol=event.get("native_merchant_protocol", 0),
         )
         if (
             state["import_revision"] == policy["revision"]
@@ -422,8 +425,33 @@ class ModuleImports:
             "import_mode",
             dialogue_mode=policy["mode"],
             import_revision=policy["revision"],
+            native_merchant=self.merchant_wire(policy),
         )
         state["import_sent"] = now
+
+    @staticmethod
+    def merchant_wire(policy):
+        from .module_merchants import config
+
+        value = config(policy.get("merchant"))
+        return dict(
+            value,
+            enabled=int(
+                value["enabled"] and policy["enabled"] and policy["mode"] != "original"
+            ),
+        )
+
+    def merchant(self, npc):
+        state = self.app.states.get(npc, {})
+        policy = self.registry.get(state.get("import_profile"), {})
+        value = policy.get("merchant", {})
+        if (
+            state.get("native_merchant_protocol") == 1
+            and self.allows(npc)
+            and value.get("enabled")
+        ):
+            return value
+        return {}
 
     def allows(self, npc):
         state = self.app.states.get(npc, {})

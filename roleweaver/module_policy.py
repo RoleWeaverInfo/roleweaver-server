@@ -1,6 +1,7 @@
 """Validated imported-profile policy, portable with ordinary server backups."""
 
 import re
+from .module_merchants import config as merchant_config
 
 
 def registry(value, profiles=None):
@@ -14,6 +15,7 @@ def registry(value, profiles=None):
             or not isinstance(item, dict)
         ):
             raise ValueError("Invalid imported character identity")
+        item = dict(item, merchant=merchant_config(item.get("merchant")))
         if set(item) != {
             "build",
             "mode",
@@ -22,6 +24,7 @@ def registry(value, profiles=None):
             "revision",
             "conversation",
             "template",
+            "merchant",
         }:
             raise ValueError("Incomplete module conversion policy")
         if any(type(item[key]) is not bool for key in ("enabled", "safe", "template")):

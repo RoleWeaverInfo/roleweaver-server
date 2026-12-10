@@ -803,6 +803,14 @@ class Service(
                     if not self.module_imports.allows(npc):
                         raise ValueError("This NPC currently uses original dialogue")
                     fields["import_revision"] = state.get("import_revision", "")
+            if (
+                kind == "controlled_action"
+                and fields.get("action") == "shop"
+                and state.get("import_profile")
+            ):
+                if not self.module_imports.allows(npc):
+                    raise ValueError("This NPC currently uses original dialogue")
+                fields["import_revision"] = state.get("import_revision", "")
             command = {
                 "kind": kind,
                 "npc": npc,

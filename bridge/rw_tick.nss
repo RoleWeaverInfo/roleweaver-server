@@ -100,7 +100,7 @@ void main()
             RWActionTick(npc);
             if(tick%2==0 && GetLocalInt(npc,"rw_inventory_enabled"))RWInvScan(npc);
             RWState(npc);
-            if (tick % 5 == 0) {RWPlacement(npc);RWShopTick(npc);}
+            if (tick % 5 == 0) {RWPlacement(npc);if(GetLocalString(npc,"rw_import_profile")!="")RWEmit(RWNativeShopSnapshot(npc));else RWShopTick(npc);}
         }
     }
     for (i = 0; i < 16; i++)
@@ -225,14 +225,8 @@ void main()
             }
             if(kind=="import_mode" && GetLocalString(npc,"rw_import_profile")!="")
             {
-                string dialogue=RWS(cmd,"dialogue_mode");
-                if((dialogue=="original" || dialogue=="both" || (dialogue=="ai" && GetLocalInt(npc,"rw_import_ai_safe"))) && GetStringLength(RWS(cmd,"import_revision"))==24)
-                {
-                    SetLocalString(npc,"rw_dialog_mode",dialogue);
-                    SetLocalString(npc,"rw_import_revision",RWS(cmd,"import_revision"));
-                    SetLocalInt(npc,"rw_epoch",GetLocalInt(npc,"rw_epoch")+1);
-                    RWState(npc);ok=TRUE;
-                }
+                ok=RWApplyImportMode(npc,RWS(cmd,"dialogue_mode"),RWS(cmd,"import_revision"));
+                if(ok){ok=RWNativeShopConfigure(npc,JsonObjectGet(cmd,"native_merchant"));RWState(npc);RWEmit(RWNativeShopSnapshot(npc));}
             }
             if (kind == "mode")
             {

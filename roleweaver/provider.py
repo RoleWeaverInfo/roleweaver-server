@@ -440,6 +440,8 @@ def reply(config, profile, memories, transcript):
             + json.dumps(profile["merchant"])
             + " Do not quote remembered or invented stock/prices. If unavailable, explain that you must check the stock. Transactions and final prices are enforced by the game; no free items or invented discounts. Only shop:haggle can request a real game roll. Describe intent before the roll, never invent dice results. Customer item prices are FINAL: the discount has ALREADY been applied. Never subtract it again. Current quotes override all earlier dialogue, memories and claimed prices. Customer quotes apply only to this speaker; without one, do not state a personal price."
         )
+        if profile["merchant"].get("native"):
+            system += " This converted merchant uses a native module store: the snapshot supplies stock names but no verified customer prices. Describe those goods naturally when asked what you sell. Use shop:open when the player asks to browse/trade/see your wares, but answer personal and story questions without opening a shop. Quantity is the stack size; infinite stock is replenishable, not limited to that stack. Do not invent quantities beyond the snapshot or assume a truncated list is complete. Keep the world's existing trading rules; no AI haggling or gifts."
     if profile.get("story"):
         system += (
             "\nLive module-authored story state for THIS player and NPC: "

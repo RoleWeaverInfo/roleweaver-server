@@ -126,10 +126,13 @@ class DialogueService:
                 profile["movement_availability"] = self.movement_context(npc)
                 profile["social_visit_request"] = nearby.conversation_request(speech)
                 policy = safeguards.settings(self.safeguard_policy)
-                if self.action_config["npcs"].get(npc, {}).get("shop"):
+                if self.action_config["npcs"].get(npc, {}).get(
+                    "shop"
+                ) or self.module_imports.merchant(npc):
                     shop = self.shop_context(npc)
                     if (
                         shop["available"]
+                        and not shop.get("native")
                         and isinstance(merchant_quote, dict)
                         and merchant_quote.get("world") == self.config["world_id"]
                         and merchant_quote.get("session") == started.get("session")
@@ -261,6 +264,10 @@ class DialogueService:
                             for a in available_actions
                             if a["id"] != "encounter:stand_down"
                         ]
+                if profile.get("merchant", {}).get("native"):
+                    available_actions = merchants.native_dialogue_choices(
+                        available_actions, speech
+                    )
                 if available_actions and request_config.get("provider") != "offline":
                     profile["controlled_actions"] = available_actions
                 planned_action = ""

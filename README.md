@@ -33,8 +33,11 @@ This is not a native Windows server package; players use their usual NWN:EE clie
 
 - **PW module conversion (in development):** import and review existing modules,
   edit NPC profiles, remember reached native dialogue and choose Original, AI or
-  Both conversation modes. Native quests remain authoritative.
+  Both conversation modes. Verified merchants describe live stock and open their
+  original stores on request. Native quests and trading rules remain authoritative.
   [Conversion guide and limits](docs/MODULE-CONVERSION.md).
+  The [Briarford Watch test world](docs/PW-CONVERSION-TEST-WORLD.md) includes native
+  and compiled-only import cases, a quest, a merchant and a multiplayer checklist.
 
 - **AI NPCs:** personalities, persistent memories, scoped lore, perception,
   approved movement, patrols, NPC visits, inventory tasks and assistance.

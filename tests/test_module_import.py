@@ -253,6 +253,12 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(prepared["EntryList"][0]["RepliesList"], [])
         ordinary = gff((output / "resources/small_talk.dlg").read_bytes())
         self.assertEqual(len(ordinary["ReplyList"]), 2)
+        # These are live engine nodes, not only a graph for the analyser.
+        # An absent Delay makes NWN reject even the original dialogue paths.
+        for reply in ordinary["ReplyList"]:
+            self.assertEqual(reply["Delay"], 0xFFFFFFFF)
+            self.assertEqual(reply["Quest"], "")
+            self.assertEqual(reply["QuestEntry"], 0)
         old_area = gff(self.entries["hall", 2023])
         area = gff((output / "resources/hall.git").read_bytes())
         self.assertEqual(area["Door List"], old_area["Door List"])

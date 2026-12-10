@@ -13,6 +13,7 @@ int RWShopSave(object npc,object shop)
 }
 object RWShopEnsure(object npc)
 {
+    if(GetLocalString(npc,"rw_import_profile")!="")return OBJECT_INVALID;
     object shop=GetLocalObject(npc,"rw_shop");
     if(GetIsObjectValid(shop)) return shop;
     shop=RetrieveCampaignObject(RWShopDatabase(),RWShopKey(npc),GetLocation(npc));
@@ -187,6 +188,7 @@ int RWShopOpen(object npc,object pc)
 
 void RWShopDetach(object npc)
 {
+    if(GetLocalString(npc,"rw_import_profile")!="")return;
     object shop=GetLocalObject(npc,"rw_shop");
     if(GetIsObjectValid(shop)){RWShopSave(npc,shop);DestroyObject(shop);}
     DeleteLocalObject(npc,"rw_shop");SetLocalInt(npc,"rw_merchant_enabled",FALSE);

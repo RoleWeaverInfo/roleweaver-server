@@ -27,6 +27,7 @@ void RWFinishStockEdit(object npc,object original,object edited,string request,i
 }
 int RWStockEdit(object npc,json cmd)
 {
+    if(GetLocalString(npc,"rw_import_profile")!="")return FALSE;
     object original=GetLocalObject(npc,"rw_shop");string op=RWS(cmd,"operation");
     int quantity=RWI(cmd,"quantity");
     if(RWS(cmd,"world")!=RWWorld() || GetLocalInt(npc,"rw_stock_editing") || !GetLocalInt(npc,"rw_merchant_enabled")

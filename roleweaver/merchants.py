@@ -88,12 +88,56 @@ PRICE_LANGUAGE = re.compile(
 )
 
 
+def native_dialogue_choices(available, speech):
+    """Keep obvious stock/background questions conversational; let the model
+    interpret other wording and follow-up offers within the existing allowlist.
+    """
+    text = (speech or "").lower().replace("’", "'")
+    negative = re.search(
+        r"\b(?:don't|do not|not yet|no need to)\b.{0,45}\b(?:open|show|browse|trade|shop|store)\b",
+        text,
+    )
+    browse = re.search(
+        r"\bshow\s+(?:me|us)\b|\b(?:open|browse|view|access)\s+(?:(?:your|the|that|this)\s+)?(?:shop|store|wares|stock|goods|inventory|supplies)\b"
+        r"|\b(?:let's|let us|want to|like to|ready to)\s+(?:trade|browse|shop|buy|purchase)\b"
+        r"|\b(?:can|could|may)\s+(?:i|we)\s+(?:please\s+)?(?:browse|trade|shop|see|look)\b"
+        r"|\btrade\s+with\s+(?:me|us|you)\b|^(?:please\s+)?(?:trade|browse)\b",
+        text,
+    )
+    inquiry = re.search(
+        r"\b(?:what|which|do you|have you)\b.{0,90}\b(?:sell|sale|stock|carry|have|available|swords?|weapons?|armou?r|supplies|goods|wares)\b",
+        text,
+    )
+    background = re.search(
+        r"\b(?:tell me|tell us)\b.{0,50}\b(?:about|story|background|history|work)\b|\b(?:who are you|your story|your family|your past)\b",
+        text,
+    )
+    if negative or (not browse and (inquiry or background)):
+        return [a for a in available if a["id"] != "shop:open"]
+    return available
+
+
 def price_reply(text, speech, shop, action=""):
     """Price dialogue uses final game values, never model arithmetic or history."""
     if action == "shop:haggle":
         return "Let me see what price I can offer you.", False
+    if (
+        shop.get("native")
+        and not PRICE_LANGUAGE.search(speech)
+        and not re.search(r"\b\d+\s*(?:gold|gp|coins?)\b", text, re.I)
+    ):
+        return text, False
     if not (PRICE_LANGUAGE.search(speech) or PRICE_LANGUAGE.search(text)):
         return text, False
+    if shop.get("native"):
+        return (
+            (
+                "Take a look at my wares for the current prices."
+                if action == "shop:open"
+                else "Ask to browse my wares and I can show you the current prices."
+            ),
+            False,
+        )
     if not shop.get("available") or not shop.get("customer_quote"):
         return (
             "Let me check your current prices. Please ask me again in a moment.",

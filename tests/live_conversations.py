@@ -15,6 +15,32 @@ SCRIPT = r"""#include "rw_chat_inc"
 void Check(int ok, string label) {
     if (!ok) { SetLocalInt(GetModule(), "rw_test_failed", TRUE); WriteTimestampedLogEntry("RW_TEST_FAIL " + label); }
 }
+void ImportModeTests(object pc, object npc)
+{
+    int epoch=GetLocalInt(npc,"rw_epoch");
+    string first="111111111111111111111111";
+    string second="222222222222222222222222";
+    SetLocalString(npc,"rw_import_profile","import_test");
+    SetLocalInt(npc,"rw_import_ai_safe",TRUE);
+    SetLocalString(npc,"rw_dialog_mode","ai");
+    Check(RWBeginTalk(pc,npc),"import first click selects NPC");
+    Check(RWApplyImportMode(npc,"ai",first) && RWCurrentTalk(pc)==npc,"first import confirmation retains selected NPC");
+    Check(RWApplyImportMode(npc,"ai",first) && RWCurrentTalk(pc)==npc,"duplicate import confirmation retains selected NPC");
+    Check(RWApplyImportMode(npc,"ai",second) && !GetIsObjectValid(RWCurrentTalk(pc)),"changed imported profile invalidates previous turn");
+    RWBeginTalk(pc,npc);
+    Check(RWApplyImportMode(npc,"original",second) && !GetIsObjectValid(RWCurrentTalk(pc)),"original mode ends AI conversation");
+    Check(!RWBeginTalk(pc,npc),"original mode cannot select AI target");
+    SetLocalInt(npc,"rw_import_ai_safe",FALSE);
+    Check(!RWApplyImportMode(npc,"ai",first) && GetLocalString(npc,"rw_dialog_mode")=="original","quest NPC cannot bypass original dialogue");
+    Check(!RWApplyImportMode(npc,"both","short"),"invalid import revision rejected");
+    Check(RWApplyImportMode(npc,"both",first) && RWBeginTalk(pc,npc),"both mode permits AI selection");
+    RWEndTalk(pc);
+    DeleteLocalString(npc,"rw_import_profile");
+    DeleteLocalString(npc,"rw_import_revision");
+    DeleteLocalString(npc,"rw_dialog_mode");
+    DeleteLocalInt(npc,"rw_import_ai_safe");
+    SetLocalInt(npc,"rw_epoch",epoch);
+}
 void HaggleTests()
 {
     Check(RWHaggleDiscount(50)==5 && RWHaggleDiscount(51)==0,"default exact fifty percent boundary");
@@ -140,6 +166,7 @@ void main() {
     SetLocalString(mira,"rw_mode","auto"); SetLocalString(orren,"rw_mode","auto");
     SetLocalObject(m,"rw_npc_mira",mira); SetLocalObject(m,"rw_npc_orren",orren);
     SetLocalObject(m,"rw_slot_0",mira); SetLocalObject(m,"rw_slot_1",orren); SetLocalInt(m,"rw_count",2);
+    ImportModeTests(a,mira);
     Check(!GetIsObjectValid(RWChatTarget(a,"Hello everyone")),"unaddressed starts nothing");
     Check(!GetIsObjectValid(RWChatTarget(a,"I spoke with Mira yesterday")),"name mention ignored");
     Check(RWChatTarget(a,"Mira: Hello")==mira,"colon address");
