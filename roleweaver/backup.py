@@ -16,6 +16,7 @@ from . import (
     companion_preferences,
     companion_admin,
     companion_templates,
+    module_policy,
 )
 from .lore_documents import validate_documents, combined
 
@@ -27,7 +28,7 @@ def validate(data):
         not isinstance(data, dict)
         or data.get("format") != "roleweaver-backup"
         or data.get("version")
-        not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+        not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)
     ):
         raise ValueError("Unsupported Role Weaver backup")
 
@@ -60,7 +61,11 @@ def validate(data):
         q["mode"] = "paused"
         ids.add(q["id"])
         clean.append(q)
+    if data["version"] >= 17 and "module_import_registry" not in data:
+        raise ValueError("Missing module conversion policies")
+    imported = module_policy.registry(data.get("module_import_registry", {}), ids)
     result = dict(
+        module_import_registry=imported,
         format="roleweaver-backup",
         version=1,
         identity_salt=salt,
@@ -231,7 +236,16 @@ def export(store, salt):
         ).fetchone()
         return dict(
             format="roleweaver-backup",
-            version=16,
+            version=17,
+            module_import_registry=module_policy.registry(
+                json.loads(row[0])
+                if (
+                    row := store.db.execute(
+                        "SELECT value FROM backup_settings WHERE key='module_import_registry'"
+                    ).fetchone()
+                )
+                else {}
+            ),
             companion_templates=companion_templates.settings(
                 json.loads(row[0])
                 if (
@@ -289,6 +303,14 @@ def export(store, salt):
 
 def replace(store, data):
     with store.lock, store.db:
+        store.db.execute(
+            "INSERT OR REPLACE INTO backup_settings VALUES ('module_import_registry',?)",
+            (
+                json.dumps(
+                    module_policy.registry(data.get("module_import_registry", {}))
+                ),
+            ),
+        )
         store.db.execute(
             "INSERT OR REPLACE INTO backup_settings VALUES ('companion_templates',?)",
             (

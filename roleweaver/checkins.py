@@ -131,6 +131,7 @@ class CheckinService:
                 time.monotonic() - s.get("seen", 0) > 3
                 or (s.get("session"), s.get("epoch"), self.generations.get(npc, 0))
                 != stamp
+                or (s.get("import_profile") and not self.module_imports.allows(npc))
                 or s.get("mode") != "auto"
                 or s.get("dead")
                 or s.get("combat")

@@ -82,6 +82,10 @@ class WorldService:
                             placement["session"] = holds[world]
                 data["restore_hold"] = holds
                 backup.replace(self.store, data)
+                if hasattr(self, "_module_imports"):
+                    self._module_imports.registry = self.setting(
+                        "module_import_registry", {}
+                    )
                 self.companion_admin = companion_admin.settings(
                     self.setting("companion_admin", None)
                 )

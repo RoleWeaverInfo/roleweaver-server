@@ -208,6 +208,8 @@ class Service(
             thread = getattr(self, name, None)
             if thread and thread is not threading.current_thread():
                 thread.join()
+        if hasattr(self, "_module_imports"):
+            self._module_imports.close()
         if hasattr(self, "pool"):
             self.pool.shutdown(wait=True, cancel_futures=True)
 
@@ -304,6 +306,15 @@ class Service(
                     if time.monotonic() - v["seen"] < 3
                 ],
             }
+
+    @property
+    def module_imports(self):
+        from .module_jobs import ModuleImports
+
+        with self.lock:
+            if not hasattr(self, "_module_imports"):
+                self._module_imports = ModuleImports(self)
+            return self._module_imports
 
     def event(self, event):
         if not isinstance(event, dict):
@@ -411,7 +422,13 @@ class Service(
             except ValueError:
                 self.error = "Placement could not be saved. Create the NPC profile before binding it."
             return
+        if kind == "native_dialogue":
+            self.module_imports.native_memory(event)
+            return
         if kind == "state":
+            if event.get("import_profile"):
+                with self.lock:
+                    self.module_imports.state(event)
             try:
                 profile = self.store.get(npc)
             except ValueError:
@@ -446,7 +463,10 @@ class Service(
                         if k in event
                     }
                 )
+                self.states[npc]["import_sent"] = previous.get("import_sent", 0)
                 self.states[npc]["seen"] = time.monotonic()
+                if event.get("import_profile"):
+                    self.module_imports.sync(npc, event)
                 self.states[npc]["combat_phase"] = event.get("combat_phase", "")
                 self.reconcile_encounter_combat(npc, event)
                 self.states[npc]["combat"] = event.get("combat", 0)
@@ -691,6 +711,12 @@ class Service(
             except ValueError:
                 return
             state = self.states.get(npc)
+            if (
+                state
+                and state.get("import_profile")
+                and not self.module_imports.allows(npc)
+            ):
+                return
             if not state or time.monotonic() - state["seen"] > 4:
                 return
             if (
@@ -773,6 +799,10 @@ class Service(
             request = secrets.token_hex(12)
             if kind == "say":
                 fields["conversation_revision"] = self.conversation_revision
+                if state.get("import_profile"):
+                    if not self.module_imports.allows(npc):
+                        raise ValueError("This NPC currently uses original dialogue")
+                    fields["import_revision"] = state.get("import_revision", "")
             command = {
                 "kind": kind,
                 "npc": npc,
@@ -795,6 +825,7 @@ class Service(
                         if kind
                         in (
                             "mode",
+                            "import_mode",
                             "delete",
                             "move_dm",
                             "despawn",

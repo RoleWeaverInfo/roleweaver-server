@@ -223,6 +223,17 @@ void main()
                 ExecuteScript("rw_unbind", npc);
                 ok = GetLocalString(npc, "rw_id") == "";
             }
+            if(kind=="import_mode" && GetLocalString(npc,"rw_import_profile")!="")
+            {
+                string dialogue=RWS(cmd,"dialogue_mode");
+                if((dialogue=="original" || dialogue=="both" || (dialogue=="ai" && GetLocalInt(npc,"rw_import_ai_safe"))) && GetStringLength(RWS(cmd,"import_revision"))==24)
+                {
+                    SetLocalString(npc,"rw_dialog_mode",dialogue);
+                    SetLocalString(npc,"rw_import_revision",RWS(cmd,"import_revision"));
+                    SetLocalInt(npc,"rw_epoch",GetLocalInt(npc,"rw_epoch")+1);
+                    RWState(npc);ok=TRUE;
+                }
+            }
             if (kind == "mode")
             {
                 string mode = RWS(cmd, "mode");
@@ -234,7 +245,7 @@ void main()
                 object peer=RWFind(RWS(cmd,"peer"));
                 string speech=RWS(cmd,"text");
                 int scene=RWS(cmd,"encounter")!="";
-                if(GetIsObjectValid(peer) && peer!=npc && !GetIsPC(peer) && !GetIsPC(npc)
+                if(GetLocalString(npc,"rw_dialog_mode")!="original" && GetLocalString(peer,"rw_dialog_mode")!="original" && GetIsObjectValid(peer) && peer!=npc && !GetIsPC(peer) && !GetIsPC(npc)
                     && GetLocalString(npc,"rw_mode")=="auto" && GetLocalString(peer,"rw_mode")=="auto"
                     && !GetIsDMPossessed(npc) && !GetIsDMPossessed(peer) && !GetIsDead(npc) && !GetIsDead(peer)
                     && !GetIsInCombat(npc) && !GetIsInCombat(peer)
@@ -249,7 +260,7 @@ void main()
                     ok=RWPublicSpeak(speech,npc);
                 }
             }
-            if (kind == "say" && GetLocalString(npc, "rw_mode") == "auto" && !GetIsDMPossessed(npc) && !GetIsDead(npc) && !GetIsInCombat(npc))
+            if (kind == "say" && GetLocalString(npc,"rw_dialog_mode")!="original" && (GetLocalString(npc,"rw_import_profile")=="" || RWS(cmd,"import_revision")==GetLocalString(npc,"rw_import_revision")) && GetLocalString(npc, "rw_mode") == "auto" && !GetIsDMPossessed(npc) && !GetIsDead(npc) && !GetIsInCombat(npc))
             {
                 string speech = RWS(cmd, "text");
                 object listener = StringToObject(RWS(cmd, "listener"));

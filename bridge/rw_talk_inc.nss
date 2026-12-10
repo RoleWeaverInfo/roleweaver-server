@@ -87,6 +87,7 @@ int RWCanHear(object pc, object npc, float range)
 {
     return GetIsObjectValid(npc) && !GetIsDead(npc)
         && GetLocalString(npc, "rw_id") != ""
+        && GetLocalString(npc, "rw_dialog_mode") != "original"
         && GetLocalObject(GetModule(), "rw_npc_" + GetLocalString(npc, "rw_id")) == npc
         && GetArea(pc) == GetArea(npc) && GetDistanceBetween(pc, npc) <= range
         && (!RWRequireSight() || LineOfSightObject(pc, npc));
@@ -101,6 +102,7 @@ int RWBeginTalk(object pc, object npc)
     if (!RWCanHear(pc, npc, RWHearingRange()) || GetIsDMPossessed(npc)
         || GetLocalString(npc, "rw_mode") != "auto") return FALSE;
     SetLocalObject(pc, "rw_talk_target", npc);
+    if(GetLocalString(npc,"rw_import_profile")!="") SetLocalInt(npc,"rw_import_last",GetLocalInt(GetModule(),"rw_tick"));
     SetLocalInt(pc,"rw_talk_follow_until",followUntil);
     SetLocalString(pc, "rw_talk_policy", GetLocalString(GetModule(), "rw_talk_revision"));
     SetLocalInt(pc, "rw_talk_until", GetLocalInt(GetModule(), "rw_tick") + RWTalkTimeout());

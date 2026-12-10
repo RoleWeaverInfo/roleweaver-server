@@ -142,7 +142,8 @@ class Store:
                 raise ValueError("Unknown NPC")
             return dict(DEFAULT_NPC, **json.loads(row[0]))
 
-    def save(self, profile):
+    @staticmethod
+    def validate_profile(profile):
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", str(profile.get("id", ""))):
             raise ValueError(
                 "NPC ID must be 1â€“24 lowercase letters, digits or underscores, starting with a letter"
@@ -158,6 +159,10 @@ class Store:
         clean["name"] = clean["name"][:80]
         creature_build(clean)
         clean["factions"] = ", ".join(faction_ids(clean["factions"]))
+        return clean
+
+    def save(self, profile):
+        clean = self.validate_profile(profile)
         with self.lock, self.db:
             self.db.execute(
                 "INSERT OR REPLACE INTO npcs VALUES (?,?)",

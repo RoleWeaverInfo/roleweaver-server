@@ -1,0 +1,121 @@
+# Persistent-world module conversion (first milestone)
+
+Module Conversion is an administrator workflow in the **Server Addon**. The
+world remains a persistent world running NWN:EE, NWNX, Redis and Role Weaver.
+It does not become a single-player Studio adventure. Existing areas, creatures,
+encounters, journals, quest scripts, campaign databases and server systems remain
+owned by the world.
+
+## Import and review
+
+1. Open **Module Conversion** in the Addon dashboard. Upload an extracted `.mod`
+   or enter its path on the server. Optional paths identify the NWN installation,
+   NWN user/HAK folder and a folder of NWScript `.nss` files. A browser upload
+   transfers the module; optional resource paths refer to the server computer.
+2. Select **Import and review**. Progress reports resource reading and script
+   analysis. You can leave the panel and return. Completed reviews survive a
+   restart; interrupted analysis can be retried. A second import/export waits for
+   the current job to finish. Analysis makes no provider requests.
+3. Review the story evidence, characters, journal entries, dependencies, warnings,
+   source scripts and compiled disassembly. Source may be absent or out of date:
+   supplied `.nss` files are evidence, never automatically substituted for `.ncs`.
+   Static calls and string matches do not prove runtime quest order or eligibility.
+4. Select characters and edit name, role, personality, voice, approved knowledge
+   and secrets. Drafts initially use the creature's description; dialogue branches
+   are separate review evidence. Add background deliberately rather than granting
+   every NPC knowledge of every ending. **Save review and profiles** persists edits.
+
+No imported module code runs during analysis. HAK/TLK resources can help resolve
+evidence, but this milestone only patches creatures and dialogues embedded in the
+module. External dialogues/blueprints and existing Role Weaver bindings are
+flagged for manual integration. Override precedence, NWSync, external databases,
+custom spawn frameworks and NWNX-dependent state are not simulated.
+
+## Three conversation modes
+
+Choose an import-wide default and individual character overrides:
+
+| Mode | Behavior |
+| --- | --- |
+| Original dialogue | The existing OnConversation handler and dialogue tree handle interaction. Freeform AI replies are disabled. Reached dialogue can still be remembered. |
+| Both (default) | Native dialogue handles scripted choices. Safe exit points offer **Talk freely with AI**. After closing the dialogue, use the Talk channel; `/rw end` ends AI conversation. Once bound, ordinary Addon name-addressing also works. |
+| AI conversations | Talk To selects freeform AI without opening the native dialogue. Available only when analysis finds no conditional greetings/branches, quest/actions, alternate speakers, end/abort scripts, unresolved text or custom OnConversation handler. |
+
+The converter refuses AI-only where bypassing dialogue could remove gameplay.
+Use Both or Original for those characters. A native quest cannot be handed in
+through freeform text in this milestone: use its original choices. Quest adapters
+and editable mission takeover are later work.
+
+Select **Apply profiles and modes to service** after saving. Mode/profile changes
+invalidate old AI replies without erasing memories or quest progress. The game
+confirms the policy when a converted character is bound. Original-mode characters
+do not issue AI conversation replies or NPC check-ins. These settings are separate
+from the existing AUTO / Paused / DM controls.
+
+## Build and install a separate test copy
+
+1. Update the Addon service and rebuild/install its bridge scripts using your
+   server's matching NWNX headers and world-specific `rw_settings.nss`. The new
+   include is `bridge/rw_import.nss`; changes to shared includes also require
+   rebuilding the normal bridge entry scripts. Keep your existing module-load,
+   chat and other integration hooks. The converter does not install NWNX or add
+   the base Server Addon integration to an otherwise unconfigured world.
+2. Apply the saved profiles to the same Addon service that will run the test world.
+3. Select **Export converted copy / review bundle**, then download the ZIP. It
+   includes `original.mod`, `review.json`, `manifest.json`, prepared resources,
+   generated wrapper sources and these instructions. Treat this as private world
+   content; no third-party module is added to the project's release packages.
+4. Without a configured compiler, the ZIP is a **review bundle, not a playable
+   compiled conversion**. Extract it on the server and run, from the Addon folder:
+
+   ```sh
+   python tools/build_module_conversion.py /srv/review-bundle \
+     --compiler /srv/tools/nwnsc --runtime /srv/nwn \
+     --includes '/srv/roleweaver-bridge;/srv/nwnx/nwscripts'
+   ```
+
+   To compile directly during dashboard export, set `module_conversion` in the
+   service configuration with `compiler`, `runtime` and `includes` paths. Restart
+   the service after changing configuration. Paths and compiler must be local to
+   the service host. Only generated wrappers compile; original NSS/NCS stay intact.
+5. After successful compilation, `ai_world.mod` is the new module. The manifest
+   records source/output checksums and each modified resource. Copy it to an
+   isolated test server with the original dependencies and a separate test campaign
+   database. Keep the live module and database unchanged.
+6. Test original greetings, conditions, action parameters, quest choices, repeat
+   hand-ins and two players at different stages. Then test native dialogue followed
+   by freeform AI, all allowed modes, server restart and memory isolation. Review
+   transcripts in **Conversations**. Do not deploy until these checks pass.
+
+Dialogue conditions and journal fields are retained. Generated node-action
+wrappers forward existing script parameters and execute the original action once.
+They record the reached line rather than evaluating hidden branches. Tokenized or
+alternate-speaker lines are left unrecorded when the converter cannot establish
+their displayed text. Maps, door links and untouched resources are preserved; a
+completed build verifies every unchanged resource byte-for-byte.
+
+## Memory, performance and limits
+
+Conversation memory uses the existing per-player-character identity and survives
+service restarts. Spawned blueprint instances receive separate stored identities;
+respawned creatures do not inherit a previous instance's personal conversations.
+The original spawn, faction, combat and quest handlers remain installed.
+
+Characters bind when interacted with, rather than adding a whole world to a
+heartbeat scan. The existing bridge limit is **32 concurrent bound characters**.
+Inactive imported bindings can be reused after three minutes, provided the
+character is not in conversation, combat, DM control or a running movement task.
+Administrator-bound characters are never evicted. At capacity, native dialogue
+remains available. This milestone supports **1 GB module uploads and 1,000 stored
+NPC profiles**, including spawned instances. Analysis has separate budgets and
+reports incomplete inspection; do not treat a partial inventory as full coverage.
+
+JSON backups include imported profile policies and conversation memory. Back up
+`data/module-imports/` separately for source modules, evidence, reviews and exports.
+Old backups without import policies restore imported AI to an unverified state;
+reapply the reviewed profiles before using the converted module. Game campaign
+database backups remain the server administrator's responsibility.
+
+Rollback: during maintenance, restore the original module and the bridge files
+from before deployment. Existing quest scripts and campaign data were never
+rewritten by conversion. Saved imported profiles can remain inactive for review.

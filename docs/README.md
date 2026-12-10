@@ -11,6 +11,8 @@
 
 ## Features
 
+- [Persistent-world module conversion](MODULE-CONVERSION.md): import/review, profiles, conversation modes, memory and installation of a separate copy.
+
 - [Providers/models](LLM_SETTINGS.md), [security/limits](SECURITY_AND_LIMITS.md)
 - [Companions and familiar templates](COMPANIONS.md)
 - [Conversations](CONVERSATIONS.md), [multiplayer targeting](MULTI_NPC.md), [hearing controls](CONVERSATION_CONTROLS.md)

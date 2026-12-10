@@ -23,3 +23,10 @@ The creature catalogue contains game-facing identifiers. The dashboard splash
 image was supplied by the project owner. Original Role Weaver source, authored
 lore and generators remain subject to the repository license; that license does
 not grant rights to the underlying game's assets or other third-party content.
+
+## Shared Module Studio readers
+
+`roleweaver/module_reader/` adapts the bounded ERF/GFF/TLK reader, KEY/BIF index,
+compiled NWScript analyser and report builder from RoleWeaverInfo/RWSoloSuite,
+commit a810aa4 (MIT, same Role Weaver project authors). The GFF writer comes from
+this Addon's existing `tools/gff.py`. No Studio gameplay runtime is bundled.

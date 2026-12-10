@@ -8,7 +8,7 @@ import secrets
 import signal
 import threading
 import time
-from . import backup
+from . import backup, module_web
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -104,6 +104,8 @@ def main():
                 )
 
         def get(self, app):
+            if module_web.get(self, app):
+                return
             if not self.allowed():
                 return self.respond(403, {"error": "Use the local dashboard address"})
             parsed = urlparse(self.path)
@@ -297,6 +299,8 @@ def main():
             self.respond(404, {"error": "Not found"})
 
         def post(self, app):
+            if module_web.upload(self, app):
+                return
             if (
                 not self.allowed()
                 or self.headers.get("Content-Type") != "application/json"
@@ -307,7 +311,8 @@ def main():
                     self.headers,
                     (
                         backup.LIMIT
-                        if self.path == "/api/restore-preview"
+                        if self.path
+                        in ("/api/restore-preview", "/api/module-import/save")
                         else (
                             256000
                             if self.path
@@ -323,6 +328,8 @@ def main():
                 body = json.loads(b"".join(http_security.body_chunks(self, length)))
                 if not isinstance(body, dict):
                     raise ValueError("Supply a JSON object")
+                if module_web.post(self, app, body):
+                    return
                 if self.path == "/api/companion-settings":
                     return self.respond(200, app.save_companion_enabled(body))
                 if self.path == "/api/companion-profile":

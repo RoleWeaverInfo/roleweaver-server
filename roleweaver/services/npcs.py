@@ -31,6 +31,11 @@ class NPCService:
             return self.store.save(profile)
 
     def finish_delete(self, npc):
+        if hasattr(self, "_module_imports") and npc in self._module_imports.registry:
+            self._module_imports.registry[npc] = dict(
+                self._module_imports.registry[npc], enabled=False, mode="original"
+            )
+            self.set_setting("module_import_registry", self._module_imports.registry)
         self.action_config["npcs"].pop(npc, None)
         self.persist_actions()
         self.action_jobs.pop(npc, None)
@@ -129,6 +134,10 @@ class NPCService:
             status = "DM control or reservation; AI is silent"
         elif s["mode"] == "paused":
             status = "AI paused"
+        elif s.get("import_profile") and not self.module_imports.allows(npc):
+            status = (
+                "Original dialogue only, or imported AI policy awaiting verification"
+            )
         elif d.get("error"):
             status = d["error"]
         elif npc in self.busy:

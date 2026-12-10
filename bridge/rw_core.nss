@@ -59,6 +59,14 @@ json RWBase(string kind, object npc)
     v = JsonObjectSet(v, "epoch", JsonInt(GetLocalInt(npc, "rw_epoch")));
     v = JsonObjectSet(v, "tick", JsonInt(GetLocalInt(m, "rw_tick")));
     v = JsonObjectSet(v, "world", JsonString(RWWorld()));
+    if(GetLocalString(npc,"rw_import_profile")!="")
+    {
+        v=JsonObjectSet(v,"import_protocol",JsonInt(1));
+        v=JsonObjectSet(v,"import_profile",JsonString(GetLocalString(npc,"rw_import_profile")));
+        v=JsonObjectSet(v,"import_build",JsonString(GetLocalString(npc,"rw_import_build")));
+        v=JsonObjectSet(v,"import_revision",JsonString(GetLocalString(npc,"rw_import_revision")));
+        v=JsonObjectSet(v,"dialogue_mode",JsonString(GetLocalString(npc,"rw_dialog_mode")));
+    }
     v = JsonObjectSet(v, "owns_placements", JsonInt(RW_OWNS_PLACEMENTS || GetLocalInt(m, "rw_allow_persistent_spawn")));
     return v;
 }

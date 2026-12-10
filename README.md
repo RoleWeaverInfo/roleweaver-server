@@ -31,6 +31,11 @@ This is not a native Windows server package; players use their usual NWN:EE clie
 
 ## Features
 
+- **PW module conversion (in development):** import and review existing modules,
+  edit NPC profiles, remember reached native dialogue and choose Original, AI or
+  Both conversation modes. Native quests remain authoritative.
+  [Conversion guide and limits](docs/MODULE-CONVERSION.md).
+
 - **AI NPCs:** personalities, persistent memories, scoped lore, perception,
   approved movement, patrols, NPC visits, inventory tasks and assistance.
 - **DM control:** pause/resume, possession priority, spawning, movement and persistence.

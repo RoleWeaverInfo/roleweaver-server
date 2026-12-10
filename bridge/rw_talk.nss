@@ -3,6 +3,12 @@ void main()
 {
     object pc = GetLastSpeaker();
     object npc = OBJECT_SELF;
+    if(GetLocalString(npc,"rw_import_profile")!="")
+    {
+        string imported=GetLocalString(npc,"rw_old_dialogue");
+        if(imported!="" && imported!="rw_talk") ExecuteScript(imported,npc);
+        return;
+    }
     if (GetIsPC(pc) && !GetIsDM(pc) && !GetIsDMPossessed(pc)
         && GetLocalString(npc, "rw_id") != "")
     {
