@@ -25,6 +25,7 @@ from .action_service import ActionService
 from .services.dialogue import DialogueService
 from .services.npcs import NPCService
 from .services.world import WorldService
+from .npc_slots import SlotService
 from .encounters import EncounterService
 from .live_encounters import LiveEncounterService
 from .live_director import LiveDirectorService
@@ -46,6 +47,7 @@ class Service(
     DialogueService,
     NPCService,
     WorldService,
+    SlotService,
     ActionService,
     EncounterService,
     LiveEncounterService,
@@ -117,6 +119,7 @@ class Service(
         self.set_setting("conversation_revision", self.conversation_revision)
         self.conversation_hello = {}
         self.conversation_sent = 0
+        self.init_slots()
         self.init_companions()
         self.init_actions()
         self.init_encounters()
@@ -329,7 +332,11 @@ class Service(
             return
         kind = event.get("kind")
         npc = event.get("npc", "")
+        if kind == "slot_status":
+            self.slot_event(event)
+            return
         if kind == "hello":
+            self.slot_event(event)
             with self.lock:
                 self.companion_hello(event)
                 self.village_hello(event)

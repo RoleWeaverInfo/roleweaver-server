@@ -9,6 +9,19 @@
 
 The original config.json connection stays unchanged until you save. Select **Original config.json connection** to return to it. Offline test mode is also available. Settings survive dashboard restarts. Save each provider before switching away if you want to keep its entered key/model; unsaved keys are never stored in browser draft recovery.
 
+## Anthropic Claude
+
+Choose **Anthropic Claude**, use the dashboard's
+[Claude Platform API keys](https://platform.claude.com/settings/keys) link to get
+your own key, then **Fetch models**, **Test connection**, and **Save and activate**.
+The Addon uses Claude's native Messages API for dialogue and safeguard requests.
+Token usage is recorded through the normal Usage & Performance page.
+
+Leave **Claude workspace ID** blank for a workspace-scoped key. If an organization
+key requires an explicit workspace, enter its ID here. The key, model and workspace
+selection stay separate from other providers. See Anthropic's
+[API key documentation](https://platform.claude.com/docs/en/manage-claude/api-keys).
+
 ## LM Studio on the same Ubuntu machine
 Start LM Studio's local API server, load a chat-capable model, and use `http://127.0.0.1:1234/v1`. If LM Studio authentication is enabled, enter its API token; otherwise leave the key empty.
 

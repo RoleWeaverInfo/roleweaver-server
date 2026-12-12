@@ -23,6 +23,7 @@ INCLUDES = (
     "rw_inc",
     "rw_core",
     "rw_import",
+    "rw_slots",
     "rw_hearing",
     "rw_companion",
     "rw_cp_base",

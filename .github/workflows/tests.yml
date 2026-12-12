@@ -23,3 +23,6 @@ jobs:
           node-version: '22'
       - run: node tests/test_drafts.cjs
       - run: node tests/test_companion_templates.cjs
+      - run: node tests/test_npc_slots.cjs
+      - run: node tests/test_llm_dashboard.cjs
+      - run: node tests/test_npc_roster.cjs

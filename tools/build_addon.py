@@ -125,6 +125,7 @@ def audit(module, scripts=()):
     reserved = set(ENTRY_SCRIPTS) | {
         "rw_inc",
         "rw_import",
+        "rw_slots",
         "rw_core",
         "rw_clothing",
         "rw_story_ctx",
@@ -213,6 +214,7 @@ def build(module, output, native, world, prefix, owner, chat, scripts=()):
         *ENTRY_SCRIPTS,
         "rw_inc",
         "rw_import",
+        "rw_slots",
         "rw_core",
         "rw_clothing",
         "rw_story_ctx",

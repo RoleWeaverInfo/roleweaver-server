@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+class Element{constructor(){this.value='';this.children=[];this.innerHTML='';this.textContent='';this.selectedOptions=[{text:'Anthropic Claude'}]}append(...items){this.children.push(...items)}replaceChildren(){this.children=[]}querySelectorAll(){return []}}
+const nodes={},get=id=>nodes[id]??=new Element();const p={base_url:'https://api.anthropic.com/v1',model:'claude-test',workspace_id:'wrk_test',max_output_tokens:1024,request_timeout:60,key_set:true,key_source:'saved'};
+let state={active:'claude',revision:'v1',profiles:{claude:p,gemini:{...p,workspace_id:''}}},sent=[];
+vm.runInNewContext(fs.readFileSync('roleweaver/static/llm.js','utf8'),{document:{getElementById:get,createElement:()=>new Element()},fetch:async(path,options)=>{if(options?.method){sent.push({path,body:JSON.parse(options.body)});return {ok:true,json:async()=>path.endsWith('llm-models')?{models:['claude-test']}:{...state,revision:'v2'}}}return {ok:true,json:async()=>state}}});
+const flush=()=>new Promise(r=>setImmediate(r));
+(async()=>{await flush();assert.equal(get('llm-claude').hidden,false);assert.equal(get('llm-workspace').value,'wrk_test');assert.match(get('page-llm').innerHTML,/platform.claude.com\/settings\/keys/);
+get('llm-models').onclick();await flush();assert.equal(sent[0].body.workspace_id,'wrk_test');assert.equal(get('llm-model-list').children[0].value,'claude-test');
+get('llm-key-action').value='replace';get('llm-key-action').onchange();get('llm-key').value='example-test-key';get('llm-form').onsubmit({preventDefault(){}});await flush();assert.equal(sent[1].body.service,'claude');assert.equal(sent[1].body.api_key,'example-test-key');assert.equal(get('llm-key').value,'');
+get('llm-service').value='gemini';get('llm-service').onchange();assert.equal(get('llm-claude').hidden,true);assert.equal(get('llm-workspace').value,'');console.log('Claude dashboard: provider selection, model fetch, key clearing and workspace isolation passed.');})().catch(e=>{console.error(e);process.exitCode=1});

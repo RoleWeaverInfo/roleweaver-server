@@ -59,6 +59,7 @@ class ModuleHTTPTests(unittest.TestCase):
             self.assertEqual(bundle.read("original.mod"), source.read_bytes())
             self.assertIn("INSTALL.md", bundle.namelist())
             self.assertIn("scripts/rw_import.nss", bundle.namelist())
+            self.assertIn("scripts/rw_slots.nss", bundle.namelist())
             self.assertNotIn("ai_world.mod", bundle.namelist())
             self.assertEqual(
                 json.loads(bundle.read("review.json"))["npcs"][0]["profile"][

@@ -1,4 +1,4 @@
-#include "rw_inc"
+#include "rw_slots"
 #include "rw_companion"
 #include "rw_cp_social"
 #include "nwnx_chat"
@@ -22,6 +22,19 @@ object RWChatTarget(object speaker, string text)
         if(score>best) {best=score;matches=1;target=npc;}
         else if(score==best) matches++;
     }
+    // Discover dormant imported residents without scanning the world population.
+    for(i=1;i<=32;i++)
+    {
+        object candidate=GetNearestObject(OBJECT_TYPE_CREATURE,speaker,i);
+        if(!GetIsObjectValid(candidate) || GetDistanceBetween(speaker,candidate)>RWHearingRange())break;
+        if(GetLocalString(candidate,"rw_import_profile")=="" || GetLocalString(candidate,"rw_id")!="")continue;
+        int score=RWNameMatch(address,exact,candidate,RWTrNameAlias(speaker,candidate));
+        if(score<=0)continue;
+        knownOther=TRUE;
+        if(!RWSlotReachable(speaker,candidate,RWHearingRange()))continue;
+        if(score>best){best=score;matches=1;target=candidate;}
+        else if(score==best)matches++;
+    }
     // Addressing an actual nearby player must not leak into the selected NPC conversation.
     object pc=GetFirstPC();
     while(GetIsObjectValid(pc))
@@ -43,13 +56,19 @@ object RWChatTarget(object speaker, string text)
     {
         if (!RWDirectAddress() && RWCurrentTalk(speaker) != target)
         { RWEndTalk(speaker); return OBJECT_INVALID; }
-        if (RWBeginTalk(speaker, target)) return target;
+        if(GetLocalObject(speaker,"rw_slot_wait_target")!=target)RWSlotCancel(speaker);
+        if(GetLocalString(target,"rw_import_profile")!="")
+        {
+            if(GetLocalString(target,"rw_dialog_mode")=="original")return OBJECT_INVALID;
+            if(!RWSlotBind(target)){RWSlotEnqueue(speaker,target);return OBJECT_INVALID;}
+        }
+        if (RWBeginTalk(speaker, target)){RWSlotCancel(speaker);return target;}
         return OBJECT_INVALID;
     }
     // Unknown comma clauses such as "Yes, thank you" are ordinary follow-up speech.
     // A colon address or a recognized other character still explicitly changes the target.
     if (knownOther || (address!="" && FindSubString(text,":")>=0))
-    { RWEndTalk(speaker); return OBJECT_INVALID; }
+    { RWEndTalk(speaker);RWSlotCancel(speaker);return OBJECT_INVALID; }
     target = RWCurrentTalk(speaker);
     if (GetIsObjectValid(target))
     {
@@ -155,15 +174,19 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     string end = RWTrimAddress(text);
     if (end == "/rw end")
     {
-        RWEndTalk(speaker);
+        RWEndTalk(speaker);RWSlotCancel(speaker);
         if (moduleEvent) SetPCChatMessage(""); else NWNX_Chat_SkipMessage();
         SendMessageToPC(speaker, "Role Weaver: conversation ended.");
         return;
     }
-    if (end == "goodbye" || end == "bye" || end == "farewell") { RWEndTalk(speaker); return; }
+    if (end == "goodbye" || end == "bye" || end == "farewell") { RWEndTalk(speaker);RWSlotCancel(speaker);return; }
     if (GetStringLeft(text, 2) == "//" || GetStringLeft(text, 2) == "((" || GetStringLength(text) > 2000) return;
     object npc = RWChatTarget(speaker, text);
     if (!GetIsObjectValid(npc) || GetIsDMPossessed(npc) || GetLocalString(npc, "rw_mode") != "auto") return;
+    SetLocalInt(npc,"rw_import_last",GetLocalInt(m,"rw_tick"));
+    SetLocalInt(npc,"rw_slot_hold_until",GetLocalInt(m,"rw_tick")+6);
+    DeleteLocalInt(npc,"rw_slot_background");
+    if(GetLocalInt(npc,"rw_inventory_enabled")){RWInvScan(npc);RWState(npc);}
     json payload = RWBase("chat", npc);
     payload = JsonObjectSet(payload, "conversation_revision", JsonString(GetLocalString(m,"rw_talk_revision")));
     int sequence = GetLocalInt(m, "rw_sequence") + 1;

@@ -98,6 +98,7 @@ class WorldService:
                 self.save_conversation(
                     conversation.migrate(self.setting("conversation", None)), reset=True
                 )
+                self.init_slots()
                 self.init_actions()
                 self.init_encounters()
                 self.set_startup_auto(False)

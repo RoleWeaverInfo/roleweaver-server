@@ -132,12 +132,13 @@ The original spawn, faction, combat and quest handlers remain installed.
 
 Characters bind when interacted with, rather than adding a whole world to a
 heartbeat scan. The existing bridge limit is **32 concurrent bound characters**.
-Inactive imported bindings can be reused after three minutes, provided the
-character is not in conversation, combat, DM control or a running movement task.
-Administrator-bound characters are never evicted. At capacity, native dialogue
-remains available. Idle imported characters in empty areas can also release their
-slots after 30 seconds. Recruited companions remain bound. This uses only the
-32-slot list, not a world population scan.
+Player interactions can reclaim idle background bindings immediately. Active
+conversations, AI work, trades, combat, errands, recruited companions and
+administrator bindings stay protected. Fair background rotation and a bounded
+waiting queue share capacity across player areas. Native dialogue remains
+available. **NPC Capacity** on the dashboard shows occupied slots and waiting
+requests, with editable reserve, area cap and timing controls. See
+[NPC capacity](NPC-CAPACITY.md) for defaults and bridge upgrade instructions.
 
 The converter supports **1 GB module uploads, 5,000 enabled profiles per conversion
 and 10,000 stored NPC profiles**, including spawned instances. Portable backups

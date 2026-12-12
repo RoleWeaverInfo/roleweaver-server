@@ -71,7 +71,9 @@ def complete(url, body, headers, timeout, limit, decode, config=None):
         return _attempt(
             ENDPOINTS["claude"] + "/messages",
             json.dumps(native).encode(),
-            claude_headers(config.get("_api_key", "")),
+            claude_headers(
+                config.get("_api_key", ""), config.get("_anthropic_workspace", "")
+            ),
             timeout,
             limit,
             decode,

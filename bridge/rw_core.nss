@@ -408,6 +408,8 @@ void RWBind(object npc, string id, object dm)
     int slot = 0;
     while (slot < count && GetIsObjectValid(GetLocalObject(m, "rw_slot_" + IntToString(slot)))) slot++;
     if (slot >= 32) { SendMessageToPC(dm, "Role Weaver: 32 NPC limit reached."); return; }
+    if(GetIsDM(dm))SetLocalInt(npc,"rw_slot_manual",TRUE);
+    SetLocalInt(npc,"rw_slot_index",slot);
     SetLocalString(npc, "rw_id", id);
     RWInstallTalk(npc);
     SetLocalObject(m, "rw_npc_" + id, npc);

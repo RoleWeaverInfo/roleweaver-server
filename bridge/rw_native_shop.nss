@@ -81,6 +81,7 @@ void RWNativeShopFinish(object npc,object pc,object store,int epoch,int ticket,s
 int RWNativeShopOpen(object npc,object pc,string revision)
 {
     if(!RWNativeShopCustomer(npc,pc) || revision!=GetLocalString(npc,"rw_import_revision"))return FALSE;
+    SetLocalInt(npc,"rw_slot_trade_until",GetLocalInt(GetModule(),"rw_tick")+3);
     NWNX_Player_CloseStore(pc);
     int ticket=GetLocalInt(pc,"rw_shop_open_ticket")+1;SetLocalInt(pc,"rw_shop_open_ticket",ticket);
     DelayCommand(0.5,RWNativeShopFinish(npc,pc,RWNativeStore(npc),GetLocalInt(npc,"rw_epoch"),ticket,GetLocalString(GetModule(),"rw_session"),revision));

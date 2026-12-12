@@ -13,8 +13,9 @@ ENDPOINTS = {
 }
 
 
-def claude_headers(key):
+def claude_headers(key, workspace=""):
     return {
+        **({"anthropic-workspace-id": workspace} if workspace else {}),
         "Content-Type": "application/json",
         "x-api-key": key,
         "anthropic-version": "2023-06-01",
@@ -125,6 +126,7 @@ class Settings:
         for kind, profile in profiles.items():
             self.data["profiles"].setdefault(kind, profile)
         self.data["profiles"]["gemini"].setdefault("fallback_on_busy", False)
+        self.data["profiles"]["claude"].setdefault("workspace_id", "")
 
     def status(self):
         result = copy.deepcopy(self.data)
@@ -163,6 +165,16 @@ class Settings:
         if require_model and not model:
             raise ValueError("Select or enter a model")
         p["model"] = model
+        if kind == "claude":
+            workspace = body.get("workspace_id", p.get("workspace_id", ""))
+            if (
+                not isinstance(workspace, str)
+                or len(workspace) > 128
+                or workspace
+                and not re.fullmatch(r"[A-Za-z0-9_-]+", workspace)
+            ):
+                raise ValueError("Enter a valid Claude workspace ID or leave it blank")
+            p["workspace_id"] = workspace
         if kind == "gemini":
             enabled = body.get("fallback_on_busy", p.get("fallback_on_busy", False))
             if type(enabled) is not bool:
@@ -219,6 +231,7 @@ class Settings:
             c,
             provider="openai-compatible",
             llm_service=kind,
+            _anthropic_workspace=p.get("workspace_id", "") if kind == "claude" else "",
             base_url=p["base_url"],
             model=p["model"],
             _api_key=self.key(p),
@@ -266,7 +279,7 @@ class Settings:
         if c["_api_key"]:
             headers["Authorization"] = "Bearer " + c["_api_key"]
         if kind == "claude":
-            headers = claude_headers(c["_api_key"])
+            headers = claude_headers(c["_api_key"], c.get("_anthropic_workspace", ""))
         start = time.perf_counter()
         try:
             if models:

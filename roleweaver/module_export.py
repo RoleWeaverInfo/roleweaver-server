@@ -410,7 +410,9 @@ def compile_bundle(folder, compiler, runtime, includes, progress=lambda text: No
     ):
         raise ValueError("Prepared resources changed; export the saved review again")
     sources = sorted(
-        p for p in (folder / "scripts").glob("*.nss") if p.stem != "rw_import"
+        p
+        for p in (folder / "scripts").glob("*.nss")
+        if p.stem not in ("rw_import", "rw_slots")
     )
     expected = manifest.get("wrapper_sha256", {})
     if {p.stem for p in sources} != set(expected) or any(

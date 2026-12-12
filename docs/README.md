@@ -1,5 +1,7 @@
 # Documentation
 
+- [NPC capacity and slot management](NPC-CAPACITY.md)
+
 ## Install and run
 
 - [Demo setup](../START_DEMO.md)

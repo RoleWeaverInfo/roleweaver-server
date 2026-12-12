@@ -26,7 +26,6 @@ void main()
     object m = GetModule();
     int tick = GetLocalInt(m, "rw_tick") + 1;
     SetLocalInt(m, "rw_tick", tick);
-    RWImportNearby();
     object participant = GetFirstPC();
     while (GetIsObjectValid(participant))
     {
@@ -39,6 +38,8 @@ void main()
         participant = GetNextPC();
     }
     json hello = RWBase("hello", OBJECT_INVALID);
+    hello=JsonObjectSet(hello,"slots_protocol",JsonInt(1));
+    hello=JsonObjectSet(hello,"slots_revision",JsonString(GetLocalString(m,"rw_slots_revision")));
     hello=JsonObjectSet(hello,"import_activity_protocol",JsonInt(1));
     hello = JsonObjectSet(hello,"conversation_protocol",JsonInt(2));
     hello = JsonObjectSet(hello,"conversation",RWConversationPolicy());
@@ -79,6 +80,7 @@ void main()
             dm = GetNextPC();
         }
     }
+    if(tick%5==0)RWSlotReport();
     int count = GetLocalInt(m, "rw_count"), i;
     for (i = 0; i < count; i++)
     {
@@ -101,9 +103,13 @@ void main()
             RWCombatTick(npc);
             RWEncounterTick(npc);
             RWActionTick(npc);
-            if(tick%2==0 && GetLocalInt(npc,"rw_inventory_enabled"))RWInvScan(npc);
+            int offset=GetLocalInt(npc,"rw_slot_index");
+            int interacting=RWHasConversation(npc) || GetLocalString(npc,"rw_action_status")=="running";
+            if((tick+offset)%(interacting?2:15)==0 && GetLocalInt(npc,"rw_inventory_enabled"))RWInvScan(npc);
             RWState(npc);
-            if (tick % 5 == 0) {RWPlacement(npc);if(GetLocalString(npc,"rw_import_profile")!="")RWEmit(RWNativeShopSnapshot(npc));else RWShopTick(npc);}
+            if ((tick+offset)%5==0)RWPlacement(npc);
+            if ((tick+offset)%(interacting?5:15)==0)
+            {if(GetLocalString(npc,"rw_import_profile")!=""){if(GetLocalInt(npc,"rw_native_shop"))RWEmit(RWNativeShopSnapshot(npc));}else RWShopTick(npc);}
         }
     }
     for (i = 0; i < 16; i++)
@@ -113,6 +119,7 @@ void main()
         string raw = NWNX_Redis_GetResultAsString(result);
         if (resultType == NWNX_REDIS_RESULT_NULL || raw == "") break;
         json cmd = JsonParse(raw);
+        if(RWS(cmd,"kind")=="slot_policy"){RWSlotPolicy(cmd);continue;}
         if(RWS(cmd,"kind")=="import_activity")
         {
             json areas=JsonObjectGet(cmd,"areas");int valid=JsonGetType(areas)==JSON_TYPE_ARRAY && JsonGetLength(areas)<=256,j;
@@ -311,5 +318,7 @@ void main()
             ack = JsonObjectSet(ack, "reason", JsonString(GetLocalString(m, "rw_restore_error")));
         RWEmit(ack);
     }
+    // Apply queued protection leases before considering retirement or reassignment.
+    RWImportNearby();
     DelayCommand(1.0, ExecuteScript("rw_tick", m));
 }

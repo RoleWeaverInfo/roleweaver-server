@@ -239,6 +239,14 @@ def main():
                     (Path(__file__).parent / "static/conversation.js").read_bytes(),
                     "application/javascript; charset=utf-8",
                 )
+            if parsed.path == "/api/npc-slots":
+                return self.respond(200, app.slot_status())
+            if parsed.path == "/npc-slots.js":
+                return self.respond(
+                    200,
+                    (Path(__file__).parent / "static/npc-slots.js").read_bytes(),
+                    "application/javascript; charset=utf-8",
+                )
             if parsed.path == "/api/llm":
                 return self.respond(200, app.llm_status())
             if parsed.path == "/llm.js":
@@ -350,6 +358,8 @@ def main():
                     return self.respond(
                         200, app.probe_llm(body, self.path.endswith("models"))
                     )
+                if self.path == "/api/npc-slots":
+                    return self.respond(200, app.save_slots(body))
                 if self.path == "/api/llm":
                     return self.respond(200, app.save_llm(body))
                 if self.path == "/api/restore-preview":

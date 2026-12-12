@@ -62,7 +62,7 @@ This is not a native Windows server package; players use their usual NWN:EE clie
   Chat, tells, logs and player names are excluded. Public player descriptions may
   be translated. Independent multiplayer dialogue translation uses the optional
   [native adapter](extensions/nwnx_translation/README.md).
-- **Administration:** OpenAI, Gemini and LM Studio; safeguards; knowledge inspection;
+- **Administration:** OpenAI, Gemini, Anthropic Claude and LM Studio; safeguards; knowledge inspection;
   token, latency and estimated-cost monitoring; translation diagnostics; verified
   database recovery; filtered health/support reports.
 
@@ -70,6 +70,10 @@ The dashboard initially uses password **roleweaver**, settable on the server.
 Keep it and Redis private; use SSH for remote access. See [Dashboard login](docs/DASHBOARD_LOGIN.md)
 and [security/limits](docs/SECURITY_AND_LIMITS.md). Dialogue and translation need a
 configured provider or local model. Costs, availability and model behavior vary.
+
+The **NPC Capacity** dashboard manages the shared 32-slot pool across converted worlds.
+Player interactions take priority over idle background residents, with protected
+activities, fair area rotation and a bounded waiting queue. See [NPC capacity](docs/NPC-CAPACITY.md).
 
 ## Documentation and feedback
 

@@ -113,6 +113,7 @@ class CheckinService:
             runtime["cast_count"] = runtime.get("cast_count", 0) + 1
             runtime["cast_next"] = now + 25
             self.checkin = item
+            self.protect_slot_work()
             self.checkin_working += 1
             self.queue_checkin(item)
             return
@@ -255,6 +256,7 @@ class CheckinService:
         self.checkin_last[key] = now
         self.set_setting("checkin_last", self.checkin_last)
         self.checkin = item
+        self.protect_slot_work()
         if item.get("party"):
             item["context_deadline"] = time.monotonic() + 12
             item["context_request"] = self.command(

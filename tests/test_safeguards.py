@@ -208,8 +208,12 @@ class ServicePolicyTests(unittest.TestCase):
             self.assertTrue(command.called)
 
     def test_privacy_masks_storage_context_and_output_before_truncation(self):
-        self.app.store.add_memory("mira", "", "Call (202) 555-0123")
-        self.app.store.message("mira", "player", "player", "Card 4111 1111 1111 1111")
+        # Random timestamp digits must not be mistaken for an unredacted card prefix.
+        with patch("roleweaver.store.time.time", return_value=1700000000.0):
+            self.app.store.add_memory("mira", "", "Call (202) 555-0123")
+            self.app.store.message(
+                "mira", "player", "player", "Card 4111 1111 1111 1111"
+            )
         profile = self.app.store.get("mira")
         profile["lore"] = "Meet at 123 Main Street"
         captured = {}

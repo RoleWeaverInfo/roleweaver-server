@@ -11,6 +11,7 @@ from .authoring import BUILD_DEFAULTS, creature_build, faction_ids, validate_lor
 from . import (
     safeguards,
     conversation,
+    npc_slots,
     actions,
     merchants,
     encounters,
@@ -111,6 +112,7 @@ def validate(data):
         result["conversation"] = (
             conversation.settings if data["version"] >= 8 else conversation.migrate
         )(data["conversation"])
+    result["npc_slots"] = npc_slots.settings(data.get("npc_slots"))
     if data["version"] >= 7 and "controlled_actions" not in data:
         raise ValueError("Missing controlled actions")
     if "controlled_actions" in data:
@@ -284,6 +286,15 @@ def export(store, salt):
                 json.loads(action_row[0]) if action_row else None
             ),
             conversation=conversation.migrate(json.loads(talk[0]) if talk else None),
+            npc_slots=npc_slots.settings(
+                json.loads(row[0])
+                if (
+                    row := store.db.execute(
+                        "SELECT value FROM backup_settings WHERE key='npc_slots'"
+                    ).fetchone()
+                )
+                else None
+            ),
             world_documents=store.world_documents(),
             safeguards=safeguards.settings(json.loads(policy[0]) if policy else None),
             access_lore=store.access_lore(),
@@ -352,6 +363,13 @@ def replace(store, data):
         store.db.execute(
             "INSERT OR REPLACE INTO backup_settings VALUES ('controlled_actions',?)",
             (json.dumps(actions.settings(data.get("controlled_actions"))),),
+        )
+        store.db.executemany(
+            "INSERT OR REPLACE INTO backup_settings VALUES (?,?)",
+            [
+                ("npc_slots", json.dumps(npc_slots.settings(data.get("npc_slots")))),
+                ("npc_slots_revision", json.dumps(secrets.token_hex(12))),
+            ],
         )
         if "conversation" in data:
             store.db.execute(

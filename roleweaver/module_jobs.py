@@ -241,11 +241,18 @@ class ModuleImports:
                     Path(__file__).resolve().parents[1] / "docs/MODULE-CONVERSION.md"
                 )
                 shutil.copyfile(instruction, target / "INSTALL.md")
+                shutil.copyfile(
+                    instruction.with_name("NPC-CAPACITY.md"), target / "NPC-CAPACITY.md"
+                )
                 # Include the new bridge include for installation alongside the
                 # updated Addon, not as a replacement for world-specific settings.
                 shutil.copyfile(
                     Path(__file__).resolve().parents[1] / "bridge/rw_import.nss",
                     target / "scripts/rw_import.nss",
+                )
+                shutil.copyfile(
+                    Path(__file__).resolve().parents[1] / "bridge/rw_slots.nss",
+                    target / "scripts/rw_slots.nss",
                 )
                 compiler = self.app.config.get("module_conversion", {})
                 if all(compiler.get(k) for k in ("compiler", "runtime", "includes")):
