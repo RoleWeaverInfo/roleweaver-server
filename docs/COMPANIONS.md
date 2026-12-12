@@ -1,5 +1,9 @@
 # Familiar prototype
 
+See [converted-world companions](PW-NPC-IMPROVEMENTS.md) for player-visible quest
+context, named conversations with other players, and native inventory access for
+AI-enabled recruited henchmen. Familiar satchel behavior described below is unchanged.
+
 This is a player-controlled development prototype for **standard wizard/sorcerer familiars**.
 It adds chat and remembered personality to the creature the game already summoned.
 It does not spawn a replacement, change its faction or stats, remove its normal
@@ -500,7 +504,8 @@ actions wait for fresh settings rather than assuming the old permissions apply.
 `roleweaver/companions.py` handles profile identity, provider calls, usage,
 safeguards and acknowledged history. It does not use the ordinary world-NPC
 action queue or its 32 creature slots. State is bounded to 64 recently observed
-companions; profiles share the existing 1,000-profile backup limit.
+companions; profiles share the 10,000-profile backup limit. The serialized backup
+size remains limited to 32 MB.
 
 `roleweaver/companion_admin.py` owns the dashboard projections, server switch and
 revision-checked profile edits. Its `companion_admin` backup setting stores the

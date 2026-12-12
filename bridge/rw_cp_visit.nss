@@ -23,7 +23,7 @@ int RWCPVReceiver(object target)
 {
     if(GetIsPC(target))return GetLocalInt(GetModule(),"rw_cpv_players");
     string id=GetLocalString(target,"rw_id");
-    if(id=="" || RWFind(id)!=target)return FALSE;
+    if(id=="" || RWFind(id)!=target || GetLocalString(target,"rw_dialog_mode")=="original")return FALSE;
     json ids=JsonParse(GetLocalString(GetModule(),"rw_cpv_receivers"));int i;
     for(i=0;i<JsonGetLength(ids);i++)if(JsonGetString(JsonArrayGet(ids,i))==id)return TRUE;
     return FALSE;
@@ -63,6 +63,7 @@ json RWCPVObserve(json e,object owner,object familiar,string instruction)
         if(GetDistanceBetween(familiar,target)<=RWCPVRadius() && RWCPVTarget(familiar,target))
         {
             string label=GetStringLeft(GetName(target),80);
+            if(!GetIsPC(target))RWState(target);
             // Do not teach a familiar every player's name from engine metadata.
             // It may use a name the owner has just supplied in this instruction.
             if(GetIsPC(target) && FindSubString(GetStringLowerCase(instruction),GetStringLowerCase(label))<0)

@@ -2,10 +2,11 @@
 
 import re
 from .module_merchants import config as merchant_config
+from .module_limits import MAX_STORED_PROFILES
 
 
 def registry(value, profiles=None):
-    if not isinstance(value, dict) or len(value) > 1000:
+    if not isinstance(value, dict) or len(value) > MAX_STORED_PROFILES:
         raise ValueError("Invalid module conversion registry")
     clean = {}
     for npc, item in value.items():
@@ -15,7 +16,23 @@ def registry(value, profiles=None):
             or not isinstance(item, dict)
         ):
             raise ValueError("Invalid imported character identity")
-        item = dict(item, merchant=merchant_config(item.get("merchant")))
+        item = dict(
+            item,
+            merchant=merchant_config(item.get("merchant")),
+            areas=item.get("areas", []),
+        )
+        if not isinstance(item["areas"], list) or len(item["areas"]) > 128:
+            raise ValueError("Invalid imported area list")
+        for area in item["areas"]:
+            if (
+                not isinstance(area, dict)
+                or set(area) != {"resref", "name"}
+                or not isinstance(area["resref"], str)
+                or not re.fullmatch(r"[a-z0-9_]{1,16}", area["resref"])
+                or not isinstance(area["name"], str)
+                or len(area["name"]) > 200
+            ):
+                raise ValueError("Invalid imported area")
         if set(item) != {
             "build",
             "mode",
@@ -25,6 +42,7 @@ def registry(value, profiles=None):
             "conversation",
             "template",
             "merchant",
+            "areas",
         }:
             raise ValueError("Incomplete module conversion policy")
         if any(type(item[key]) is not bool for key in ("enabled", "safe", "template")):

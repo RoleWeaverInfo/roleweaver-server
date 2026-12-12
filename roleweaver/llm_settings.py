@@ -8,8 +8,19 @@ from .resource_limits import CapacityError
 ENDPOINTS = {
     "openai": "https://api.openai.com/v1",
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "claude": "https://api.anthropic.com/v1",
     "lmstudio": "http://127.0.0.1:1234/v1",
 }
+
+
+def claude_headers(key):
+    return {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+    }
+
+
 GEMINI_FREE_FLASH = (
     "gemini-3.7-flash",
     "gemini-3.6-flash",
@@ -36,7 +47,7 @@ def open_url(request, timeout):
 
 
 def endpoint(kind, value):
-    if kind in ("openai", "gemini"):
+    if kind in ("openai", "gemini", "claude"):
         return ENDPOINTS[kind]
     if not isinstance(value, str) or len(value) > 256:
         raise ValueError("Enter an LM Studio server address")
@@ -110,6 +121,9 @@ class Settings:
         if self.path.exists():
             self.data = json.loads(self.path.read_text(encoding="utf-8"))
             self.path.chmod(0o600)
+        # Add providers to existing installations without replacing saved keys.
+        for kind, profile in profiles.items():
+            self.data["profiles"].setdefault(kind, profile)
         self.data["profiles"]["gemini"].setdefault("fallback_on_busy", False)
 
     def status(self):
@@ -244,13 +258,15 @@ class Settings:
     def probe(self, body, models=False):
         kind, p = self.candidate(body, require_model=not models)
         if p is None:
-            raise ValueError("Choose OpenAI, Gemini or LM Studio to test")
-        if kind in ("openai", "gemini") and not self.key(p):
+            raise ValueError("Choose OpenAI, Gemini, Claude or LM Studio to test")
+        if kind in ("openai", "gemini", "claude") and not self.key(p):
             raise ValueError("Add an API key for this provider")
         c = self.runtime(kind, p)
         headers = {"Content-Type": "application/json"}
         if c["_api_key"]:
             headers["Authorization"] = "Bearer " + c["_api_key"]
+        if kind == "claude":
+            headers = claude_headers(c["_api_key"])
         start = time.perf_counter()
         try:
             if models:

@@ -1,0 +1,139 @@
+# NPCs and companions in converted worlds
+
+These features are part of the shared Server Addon. Install the matching bridge
+scripts and restart the game server when upgrading; a dashboard update alone does
+not update scripts already loaded by NWN.
+
+## Finding NPCs
+
+In **NPCs**, choose an **Area** and optionally search by name or profile ID.
+Connected creatures use their current area. Disconnected imported profiles use
+their source assignment; this does not prove the creature is currently spawned.
+**Unlocated / templates** includes profiles without a known assignment.
+
+## Clothing
+
+After binding, dynamic humanoids with no chest-slot equipment first try their
+existing carried armour, then ordinary clothing. Existing equipped gear, static
+creature appearances, player-owned companions, combatants and possessed creatures
+are left alone. This runs once, not on every heartbeat. Fallback clothing is
+not free loot and adds no magical bonuses or weapons.
+
+Set the creature integer local `rw_allow_unclothed=1` for an intentional appearance,
+or its string local `rw_clothing_resref` to a suitable clothing blueprint. Fix any
+missing native equipment resources as well: fallback clothing does not recreate
+the world's intended weapons or loot tables.
+
+## Companion quests and equipment
+
+Ask an AI companion about your current objectives or what to try next. The shared
+story-context hook now also serves familiars. A world adapter must supply only the
+speaking owner's reached journal entries. The Frozen North adapter reads native
+per-character SQL quest state when a message arrives, includes only the exact
+reached entry, and bounds context size. Missing context means unknown; it does not
+grant knowledge of future objectives or secret quest definitions. Other worlds
+need an adapter for their own quest storage.
+
+For an AI-enabled recruited henchman, ask **“Show me your inventory”** or
+**“Let me change your equipment.”** The reply can open NWN's native associate
+inventory panel. Use its normal transfer and equipment controls. The bridge
+rechecks ownership, distance, current conversation and combat state before opening.
+Native item restrictions still apply. Familiar satchels remain available for
+familiars. Administrators can disable a henchman's inventory opening with the
+integer local `rw_party_inventory_disabled=1`.
+
+AI discussion does not accept quests, grant rewards or recruit characters. Use the
+world's original dialogue choices for those actions.
+
+## Talking to another player's companion
+
+Nearby players can address an enabled familiar by its full or unambiguous name in
+Talk, then continue nearby conversation. Use `/rw end` or say goodbye to finish.
+Owners' pending replies and directed errands take priority. Public visitors get
+their own conversation history and no owner quest context, private memories,
+inventory permissions or commands. Recruited AI NPCs use the existing per-player
+NPC conversation system. Server administrators can set
+`companion_public_conversations=false` in their configuration to disable familiar
+visitor conversations.
+
+## Village Life
+
+Open **Controlled Actions → Village Life by area**. Choose Quiet, Normal, Lively,
+Off, or inherit each NPC's setting. The optional converted-NPC switch captures a
+home position and enables short nearby visits. In enabled areas, the updated
+bridge connects nearby converted residents automatically, without requiring a
+player to click each one first. Enrollment is limited to four residents per
+ten-second pass and leaves four of the 32 NPC slots for player conversations.
+It preserves existing individual permissions. Automatic home capture shares the
+existing 100-destination limit.
+
+Newly connected recruited NPCs receive conversation permissions by default,
+without a home anchor or automatic wandering. Existing saved permissions remain
+unchanged. In opted-in areas, party members can exchange brief stationary remarks
+with nearby AI NPCs using the same area budget. Following, combat, player dialogue
+and DM control still take priority. Disable **Talk** or **Receive conversations**
+per NPC, or set the area to Off to stop ambient chatter.
+
+For a directed exchange, try “Ask Bim how he is doing” or “Please speak with Bim.”
+The approved visit carries the requested topic to the speaker; the recipient
+receives the spoken question, not the player's private history. Familiars use
+their existing bounded ask-and-report visits. Simply speaking another NPC's name
+in an AI reply does not trigger recursive conversations. These changes require
+both the updated service and a rebuilt game bridge/module.
+
+Quiet allows at least five minutes between social attempts in an area; Normal
+uses three minutes and Lively ninety seconds. The default area cap is six attempted
+conversations per hour, with a server-wide ceiling of twenty. Each exchange has
+at most two AI replies and still uses the normal provider/request budgets. Failed
+attempts count too. Runtime counters reset on service restart. Player conversations,
+combat and DM control take priority; visits require a nearby player. Walking,
+resting and waves do not call an LLM.
+
+### Party conversations and familiarity
+
+Recruited AI companions following the same player can discuss a reached quest,
+comment on visible surroundings, or share a small detail of their own established
+background. Topics rotate between exchanges. Their current journal is requested
+only when an exchange starts and checked again before each line is delivered.
+The Frozen North adapter supplies this information. Other worlds need a
+read-only story-context adapter. Progression remains under the original scripts.
+
+Both speakers remember delivered lines in a persistent conversation history scoped
+to that player's party. They can refer back to shared interests, personal stories
+and disagreements, allowing friendship to develop through conversation. Familiarity
+does not force affection or change factions, loyalty, stats or quest outcomes.
+Private player conversations, another companion's unspoken biography and later
+quest stages are not shared. History uses the normal bounded message retention
+and portable backups. Dismissal or an ownership change cancels pending party speech.
+
+Familiars also remember these shared exchanges when sent to speak with a recruited
+companion. Automatic stationary party banter currently uses recruited AI NPCs.
+The existing area frequency settings and request limits still apply, with no extra
+LLM request for relationship tracking.
+
+All generated chat is instructed to sound spoken, without semicolons or double
+dashes. Final speech cleanup also replaces those marks and typographic dashes.
+Ordinary hyphens in words and player-authored chat are preserved.
+
+## Claude
+
+Choose **Anthropic Claude** in **LLM Settings**, add your own API key, fetch models,
+test the connection and save. Keys are stored separately from other providers and
+excluded from portable backups. NPC replies, companion replies, authoring requests
+and AI safeguard reviews share the provider adapter, usage tracking and existing
+validation. Claude requires its own API access; no key is supplied with the Addon.
+
+## Playtest checklist
+
+- Check clothing on Academy residents and that original gear is retained.
+- Recruit Bim through his original dialogue, then ask about a reached quest and
+  request his inventory. Test transfers, equipment changes, dismissal and distance.
+- Summon a familiar and ask about the same quest before and after native progress.
+- Use a second player to speak to the familiar by name. Verify social replies,
+  private quest boundaries and refusal of inventory/owner commands.
+- Observe Quiet Village Life, interrupt it with player conversation, then set the
+  area to Off and confirm routines stop.
+- Test Claude with your own key before making it the active provider.
+
+Automated tests and native fixtures do not replace a two-player playtest of the
+client inventory UI and dialogue behavior.

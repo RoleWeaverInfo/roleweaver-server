@@ -99,6 +99,7 @@ FOLDERS = (
     "examples",
     "packaging",
     "addon",
+    "integrations",
 )
 FILES = (
     "CONTRIBUTING.md",
@@ -122,8 +123,11 @@ def source_file(path):
     relative = path.relative_to(ROOT)
     if "__pycache__" in relative.parts or path.suffix in {".pyc", ".pyo"}:
         return False
-    if any(p.is_symlink() for p in (path, *path.parents) if p != ROOT):
-        return False
+    current = path
+    while current != ROOT:
+        if current.is_symlink():
+            return False
+        current = current.parent
     if (
         path.name in PRIVATE_NAMES
         or path.name.startswith(".env")

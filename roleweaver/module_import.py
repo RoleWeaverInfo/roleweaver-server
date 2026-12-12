@@ -9,6 +9,7 @@ from .module_reader.analysis import Resources, build_report
 from .module_reader.analysis_formats import decode, gff
 from .store import DEFAULT_NPC
 from . import module_merchants
+from .module_limits import MAX_CONVERSION_PROFILES
 
 MODES = ("original", "ai", "both")
 PROFILE_FIELDS = ("name", "role", "personality", "voice", "lore", "boundaries")
@@ -93,7 +94,39 @@ def analyse(path, config, progress=lambda text: None):
     report["native_stores"], store_tags = module_merchants.stores(res)
     merchant_cache = {}
     rows = []
-    for char in report["characters"]:
+    # An explicit pilot scope keeps large worlds reviewable without changing
+    # anything outside the selected areas. The full evidence report is retained.
+    scope = config.get("area_scope", "")
+    areas = {s.strip().lower() for s in scope.split(",") if s.strip()}
+    if any(not RESREF.fullmatch(s) for s in areas):
+        raise ValueError("Area scope must contain comma-separated area resrefs")
+    extras = {
+        s.strip().lower()
+        for s in config.get("blueprint_scope", "").split(",")
+        if s.strip()
+    }
+    if any(not RESREF.fullmatch(s) for s in extras):
+        raise ValueError(
+            "Blueprint scope must contain comma-separated creature resrefs"
+        )
+    characters = report["characters"]
+    if areas:
+        placed = [
+            c
+            for c in characters
+            if c["kind"] == "placed" and c["source"].split(".")[0] in areas
+        ]
+        refs = {c["resref"] for c in placed} | extras
+        characters = placed + [
+            c for c in characters if c["kind"] == "blueprint" and c["resref"] in refs
+        ]
+        report["conversion_scope"] = dict(
+            areas=sorted(areas), blueprints=sorted(refs), profiles=len(characters)
+        )
+        if not placed:
+            raise ValueError("No placed characters found in the selected areas")
+    area_nodes = {}
+    for char in characters:
         key = char["source"]
         npc_id = (
             "mi_"
@@ -109,9 +142,10 @@ def analyse(path, config, progress=lambda text: None):
                 conversion_issues.append("Creature is not embedded in the module")
                 node = {}
             else:
-                node = gff(res.module.get(match[1], 2023))["Creature List"][
-                    int(match[2])
-                ]
+                area = match[1]
+                if area not in area_nodes:
+                    area_nodes[area] = gff(res.module.get(area, 2023))["Creature List"]
+                node = area_nodes[area][int(match[2])]
         else:
             try:
                 node = gff(res.module.get(resource_name, 2027))
@@ -171,6 +205,7 @@ def analyse(path, config, progress=lambda text: None):
                 id=npc_id,
                 source=key,
                 name=char["name"],
+                area=char.get("area", ""),
                 kind=char["kind"],
                 conversation=conversation,
                 original_handler=original,
@@ -180,6 +215,7 @@ def analyse(path, config, progress=lambda text: None):
                 ai_only_blockers=sorted(set(blockers)),
                 issues=conversion_issues,
                 merchant=copy.deepcopy(merchant_cache[merchant_key]),
+                area_scope=sorted(areas),
             )
         )
     if len({r["id"] for r in rows}) != len(rows):
@@ -261,9 +297,9 @@ def validate_review(value, previous):
                 **({"merchant": merchant} if merchant else {}),
             )
         )
-    if sum(r["enabled"] for r in rows) > 1000:
+    if sum(r["enabled"] for r in rows) > MAX_CONVERSION_PROFILES:
         raise ValueError(
-            "Select at most 1,000 profiles per conversion in this milestone"
+            f"Select at most {MAX_CONVERSION_PROFILES:,} profiles per conversion"
         )
     return dict(
         previous, revision=previous["revision"] + 1, default_mode=mode, npcs=rows

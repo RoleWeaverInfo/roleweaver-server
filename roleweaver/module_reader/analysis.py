@@ -599,46 +599,50 @@ def build_report(path, config, progress=lambda s: None, actions=None):
             + (" …" if len(missing) > 60 else "")
         )
     script_by = {s["id"]: s for s in report["scripts"]}
-    for q in report["quests"]:
-        q["script_evidence"] = []
-        for name, result in details.items():
-            for c in result["calls"]:
-                if (
-                    c["name"] == "AddJournalQuestEntry"
-                    and c["arguments"]
-                    and c["arguments"][0] == q["tag"]
-                ):
-                    q["script_evidence"].append(
-                        {
-                            "script": name,
-                            "offset": c["offset"],
-                            "journal_entry": (
-                                c["arguments"][1] if len(c["arguments"]) > 1 else None
-                            ),
-                            "finding": "Direct journal-call argument; prerequisites and reachability are not established.",
-                        }
-                    )
+    progress("Linking quest and character evidence")
+    # Index once: large PWs have thousands of hooks and script literals. Avoid
+    # rescanning all of them separately for every quest and every creature.
+    journal_calls, literal_scripts, hooks_by_owner = {}, {}, {}
+    for name, result in details.items():
+        for call in result["calls"]:
+            args = call.get("arguments", [])
             if (
-                not any(e["script"] == name for e in q["script_evidence"])
-                and q["tag"]
-                and any(s["value"] == q["tag"] for s in result["strings"])
+                call["name"] == "AddJournalQuestEntry"
+                and args
+                and isinstance(args[0], str)
             ):
-                q["script_evidence"].append(
-                    {
-                        "script": name,
-                        "finding": "Matching string literal only; a quest relationship is inferred, not verified.",
-                    }
+                journal_calls.setdefault(args[0], []).append(
+                    dict(
+                        script=name,
+                        offset=call["offset"],
+                        journal_entry=args[1] if len(args) > 1 else None,
+                        finding="Direct journal-call argument; prerequisites and reachability are not established.",
+                    )
                 )
+        for literal in result["strings"]:
+            literal_scripts.setdefault(literal["value"], set()).add(name)
+    for hook in hooks:
+        owner = hook["source"].rsplit("/", 1)[0]
+        hooks_by_owner.setdefault(owner, set()).add(hook["script"])
+        if ".dlg/" in hook["source"]:
+            dialogue = hook["source"].split(".dlg/", 1)[0] + ".dlg"
+            hooks_by_owner.setdefault(dialogue, set()).add(hook["script"])
+    for q in report["quests"]:
+        evidence = list(journal_calls.get(q["tag"], []))
+        direct = {e["script"] for e in evidence}
+        if q["tag"]:
+            for name in sorted(literal_scripts.get(q["tag"], set()) - direct):
+                evidence.append(
+                    dict(
+                        script=name,
+                        finding="Matching string literal only; a quest relationship is inferred, not verified.",
+                    )
+                )
+        q["script_evidence"] = evidence
     for char in report["characters"]:
-        relevant = {
-            h["script"]
-            for h in hooks
-            if h["source"].startswith(char["source"] + "/")
-            or (
-                char["conversation"]
-                and h["source"].startswith(char["conversation"] + ".dlg/")
-            )
-        }
+        relevant = hooks_by_owner.get(char["source"], set()) | hooks_by_owner.get(
+            char["conversation"] + ".dlg", set()
+        )
         char["script_refs"] = sorted(relevant)
         if any(
             "companions" in script_by.get(s, {}).get("categories", {}) for s in relevant

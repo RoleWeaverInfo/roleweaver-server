@@ -5,7 +5,12 @@ import time
 import unittest
 from unittest.mock import patch
 
-from roleweaver import companion_visits as visits, companion_preferences, guardrails
+from roleweaver import (
+    companion_visits as visits,
+    companion_preferences,
+    guardrails,
+    party_banter,
+)
 from tests import test_companions
 
 
@@ -84,6 +89,43 @@ class VisitServiceTests(unittest.TestCase):
     event = test_companions.CompanionTests.event
     run_chat = test_companions.CompanionTests.run_chat
 
+    def test_explicit_named_request_cannot_be_replaced_with_unrouted_speech(self):
+        self.app.action_config["npcs"]["mira"] = dict(nearby=dict(receive=True))
+        e = self.event(
+            text="ask Mira how she is doing",
+            companion_visits_protocol=1,
+            companion_visits=[choice(), choice(id="cpvisit:1", mode="stay")],
+        )
+
+        def answer(config, profile, memories, history):
+            self.assertEqual(profile["planned_action"], "cpvisit:0")
+            self.assertTrue(profile["social_visit_request"])
+            return '{"speech":"Mira, how are you?","action":""}'
+
+        self.run_chat(e, effect=answer)
+        command = self.app.redis.last()
+        self.assertEqual(command["action"], "cpvisit:0")
+        self.app.event(dict(command, kind="companion_ack", ok=1))
+        self.assertEqual(
+            self.app.companion_visits[command["request"]]["topic"], e["text"]
+        )
+
+    def test_named_request_does_not_grant_missing_receiver_permission(self):
+        e = self.event(
+            text="ask Mira how she is doing",
+            companion_visits_protocol=1,
+            companion_visits=[choice()],
+        )
+        self.run_chat(e, reply='{"speech":"I cannot speak with her now.","action":""}')
+        self.assertEqual(self.app.redis.last()["action"], "")
+        self.assertFalse(self.app.companion_visits)
+
+    def test_original_dialogue_mode_cannot_receive_familiar_ai_visit(self):
+        self.app.action_config["npcs"]["mira"] = dict(nearby=dict(receive=True))
+        self.app.states["mira"]["import_profile"] = "imported"
+        with patch.object(self.app.module_imports, "allows", return_value=False):
+            self.assertFalse(self.app.companion_visit_peer_ready(choice()))
+
     def start(self, player=False):
         self.app.action_config["npcs"]["mira"] = dict(nearby=dict(receive=True))
         self.app.request_budget = guardrails.RequestBudget(100, 100)
@@ -159,6 +201,22 @@ class VisitServiceTests(unittest.TestCase):
         self.assertEqual(
             self.app.store.transcript(self.npc, self.npc)[-1]["text"], command["text"]
         )
+
+    def test_familiar_and_recruited_companion_remember_shared_background(self):
+        scope = party_banter.identity(
+            self.app.config["world_id"], self.app.salt, self.event()["owner"]
+        )
+        self.app.states["mira"]["party_identity"] = scope
+        self.start()
+        self.assertEqual(self.item["party_scope"], scope)
+        self.speak("ask", 1, "Did you grow up here?")
+        self.speak("answer", 2, "My family came from the coast.")
+        bond = party_banter.relationship(self.app.store, self.npc, "mira", scope)
+        self.assertEqual(bond["remembered_exchanges"], 1)
+        self.assertIn("coast", json.dumps(bond))
+        self.assertEqual(self.app.store.transcript("mira", "npc:" + self.npc), [])
+        self.app.states["mira"]["party_identity"] = "different-party"
+        self.assertFalse(self.app.companion_visit_valid(self.item))
 
     def test_npc_provider_receives_own_lore_and_actual_question_not_owner_task(self):
         self.start()

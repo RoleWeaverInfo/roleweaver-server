@@ -1,8 +1,8 @@
 # LLM settings
 
 1. Open **LLM Settings** in the dashboard's left sidebar.
-2. Choose **OpenAI**, **Google Gemini**, or **LM Studio (local)**.
-3. For a cloud provider, choose **Add or replace key** and paste that provider's API key. The two services have separate keys. Existing environment keys remain usable; you do not have to paste the current OpenAI key again.
+2. Choose **OpenAI**, **Google Gemini**, **Anthropic Claude**, or **LM Studio (local)**.
+3. For a cloud provider, choose **Add or replace key** and paste that provider's API key. Each service has a separate key. Existing environment keys remain usable; you do not have to paste the current OpenAI key again.
 4. Click **Fetch models**, then select a text chat model or type its exact model ID. Listings can include non-chat models; not every model works with NPC dialogue and JSON action replies.
 5. Click **Test connection**. This sends a small synthetic prompt and checks a JSON reply. It does not send lore or player messages and does not change your active provider. Cloud tests can incur a small charge and appear under Usage & Performance / Connection tests.
 6. Click **Save and activate**. New NPC replies and AI safeguard reviews use the selected service. No NWN restart is needed. Pending generations are discarded on a switch.

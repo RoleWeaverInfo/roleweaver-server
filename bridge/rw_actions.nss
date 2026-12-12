@@ -84,7 +84,7 @@ int RWStartAction(object npc,json cmd)
     location dest=GetLocation(npc);
     if(RWI(cmd,"village"))
     {
-        if(RWHasConversation(npc) || GetLocalInt(npc,"rw_combat_active"))return FALSE;
+        if(RWHasConversation(npc) || GetIsPC(GetMaster(npc)) || GetLocalInt(npc,"rw_combat_active"))return FALSE;
         json h=JsonObjectGet(cmd,"village_home");int radius=RWI(cmd,"village_radius");object area=GetArea(npc);
         if(radius<2 || radius>12 || RWS(h,"world")!=RWWorld() || RWS(h,"area")!=GetResRef(area) || RWS(h,"area_tag")!=GetTag(area) || !RWActionUniqueArea(area))return FALSE;
         vector hp=Vector(JsonGetFloat(JsonObjectGet(h,"x")),JsonGetFloat(JsonObjectGet(h,"y")),JsonGetFloat(JsonObjectGet(h,"z")));

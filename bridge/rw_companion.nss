@@ -8,6 +8,7 @@
 #include "rw_cp_base"
 #include "rw_hearing"
 #include "rw_cp_menu"
+#include "rw_story_ctx"
 
 // Focus is private to the owner. A fresh address opens a short conversation;
 // movement, control changes and explicit selection of someone else close it.
@@ -25,7 +26,11 @@ int RWCPCurrentTalk(object owner,object familiar)
 }
 void RWCPBeginTalk(object owner,object familiar)
 {
+    object previous=RWCurrentTalk(owner);
     RWEndTalk(owner);
+    // Publish the released focus before this familiar's new request. Otherwise
+    // the service may still consider the intended recipient busy this tick.
+    if(GetIsObjectValid(previous) && GetLocalString(previous,"rw_id")!="")RWState(previous);
     SetLocalObject(owner,"rw_cp_talk_target",familiar);
     SetLocalObject(owner,"rw_cp_talk_area",GetArea(owner));
     SetLocalInt(owner,"rw_cp_talk_until",GetLocalInt(GetModule(),"rw_tick")+RWTalkTimeout());
@@ -50,6 +55,7 @@ json RWCPObserve(json e,object familiar,string instruction="")
     e=JsonObjectSet(e,"hearing_protocol",JsonInt(1));
     e=JsonObjectSet(e,"hearing_enabled",JsonInt(RWCPHearEnabled(owner,familiar)));
     e=JsonObjectSet(e,"heard_speech",RWCPHearRecent(familiar));
+    e=JsonObjectSet(e,"story",RWStoryContext(owner,familiar,GetLocalString(owner,"rw_cp_token")+":"+IntToString(GetLocalInt(owner,"rw_cp_sequence"))));
     return RWCPVObserve(RWCPIObserve(e,owner,familiar),owner,familiar,instruction);
 }
 void RWCPTick(object owner)
@@ -203,6 +209,7 @@ int RWCPChat(object owner,string text)
         return TRUE;
     }
     json e=RWCPObserve(RWCPEvent("companion_chat",owner,familiar),familiar,body);
+    SetLocalInt(owner,"rw_cp_owner_pending",GetLocalInt(GetModule(),"rw_tick")+180);
     e=JsonObjectSet(e,"text",JsonString(body));RWEmit(e);
     return TRUE;
 }
@@ -212,7 +219,7 @@ void RWCPReply(json cmd)
     if(RWS(cmd,"world")!=RWWorld() || RWS(cmd,"session")!=GetLocalString(m,"rw_session")
         || RWI(cmd,"expires")<tick || RWI(cmd,"expires")>tick+5)return;
     if(RWS(cmd,"kind")=="companion_config")
-    {SetLocalInt(m,"rw_cp_enabled",RWI(cmd,"enabled")==1);SetLocalInt(m,"rw_cp_listening",RWI(cmd,"listening_enabled")==1);SetLocalString(m,"rw_cpp_generation",RWS(cmd,"preferences_generation"));RWCPIConfig(cmd);RWCPVConfig(cmd);return;}
+    {SetLocalInt(m,"rw_cp_enabled",RWI(cmd,"enabled")==1);SetLocalInt(m,"rw_cp_social",RWI(cmd,"social_enabled")==1);SetLocalInt(m,"rw_cp_listening",RWI(cmd,"listening_enabled")==1);SetLocalString(m,"rw_cpp_generation",RWS(cmd,"preferences_generation"));RWCPIConfig(cmd);RWCPVConfig(cmd);return;}
     if(RWS(cmd,"kind")=="companion_preferences_reply")
     {
         if(RWCPAcceptPrefs(cmd))
@@ -226,6 +233,23 @@ void RWCPReply(json cmd)
     }
     if(RWS(cmd,"kind")=="companion_visit_reply"){RWCPVReply(cmd);return;}
     object familiar=StringToObject(RWS(cmd,"object"));object owner=GetMaster(familiar);
+    if(RWI(cmd,"guest")!=1 && GetLocalString(owner,"rw_cp_token")==RWS(cmd,"token"))DeleteLocalInt(owner,"rw_cp_owner_pending");
+    if(RWI(cmd,"guest")==1)
+    {
+        object visitor=StringToObject(RWS(cmd,"listener"));
+        int accepted=GetLocalInt(m,"rw_cp_social") && RWCPReady(owner,familiar)
+            && GetIsPC(visitor) && !GetIsDM(visitor) && visitor!=owner && !GetIsDead(visitor)
+            && !GetIsInCombat(visitor) && !GetIsDMPossessed(visitor) && !GetIsPossessedFamiliar(visitor)
+            && !IsInConversation(visitor) && GetArea(visitor)==GetArea(familiar)
+            && GetDistanceBetween(visitor,familiar)<=RWHearingRange() && LineOfSightObject(visitor,familiar)
+            && RWCPOwnerKey(visitor)==RWS(cmd,"speaker") && RWCPOwnerKey(owner)==RWS(cmd,"owner")
+            && GetLocalObject(visitor,"rw_cpg_target")==familiar && GetLocalObject(visitor,"rw_cpg_area")==GetArea(visitor)
+            && GetLocalInt(visitor,"rw_cpg_until")>=tick && GetLocalString(visitor,"rw_cpg_token")==RWS(cmd,"token")
+            && GetLocalString(owner,"rw_cp_token")==RWS(cmd,"token") && GetLocalInt(owner,"rw_cp_sequence")==RWI(cmd,"sequence")
+            && RWS(cmd,"action")=="" && GetLocalString(visitor,"rw_cpg_ack")!=RWS(cmd,"request");
+        if(accepted){SetLocalString(visitor,"rw_cpg_ack",RWS(cmd,"request"));accepted=RWCPSpeak(familiar,RWS(cmd,"text"));}
+        json guestAck=JsonObjectSet(cmd,"kind",JsonString("companion_ack"));RWEmit(JsonObjectSet(guestAck,"ok",JsonInt(accepted)));return;
+    }
     int ok=RWCPCurrentTalk(owner,familiar) && RWCPOwnerKey(owner)==RWS(cmd,"owner")
         && GetLocalString(owner,"rw_cp_token")==RWS(cmd,"token")
         && GetLocalInt(owner,"rw_cp_sequence")==RWI(cmd,"sequence")

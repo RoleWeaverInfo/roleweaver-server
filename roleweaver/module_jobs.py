@@ -13,6 +13,7 @@ import threading
 import time
 
 from .module_import import analyse, validate_review
+from .module_limits import MAX_STORED_PROFILES
 from .module_export import export_bundle, compile_bundle, zip_bundle
 
 UPLOAD_LIMIT = 1024 * 1024 * 1024
@@ -143,6 +144,8 @@ class ModuleImports:
                         "content_root",
                         "source_dir",
                         "analysis_bundle_root",
+                        "area_scope",
+                        "blueprint_scope",
                     )
                     if settings.get(key)
                 }
@@ -169,6 +172,8 @@ class ModuleImports:
                 "content_root",
                 "source_dir",
                 "analysis_bundle_root",
+                "area_scope",
+                "blueprint_scope",
             )
             if isinstance(body.get(key), str) and body[key]
         }
@@ -296,10 +301,10 @@ class ModuleImports:
                     set(existing_profiles)
                     | {r["id"] for r in review["npcs"] if r["enabled"]}
                 )
-                > 1000
+                > MAX_STORED_PROFILES
             ):
                 raise ValueError(
-                    "This milestone supports at most 1,000 stored profiles, including spawned instances"
+                    f"At most {MAX_STORED_PROFILES:,} stored profiles are supported, including spawned instances"
                 )
             for row in review["npcs"]:
                 mode = (
@@ -327,8 +332,22 @@ class ModuleImports:
                     safe=not row["ai_only_blockers"],
                     revision=secrets.token_hex(12),
                     conversation=row["conversation"],
-                    template=row["kind"] == "blueprint",
+                    template=row["kind"] == "blueprint"
+                    or row.get("spawn_instances", False),
                     merchant=row.get("merchant", {}).get("settings"),
+                    areas=(
+                        [
+                            dict(
+                                resref=row["source"].split(".")[0],
+                                name=row.get("area", "")[:200],
+                            )
+                        ]
+                        if row["kind"] == "placed"
+                        else [
+                            dict(resref=area, name=area)
+                            for area in row.get("area_scope", [])
+                        ]
+                    ),
                 )
             from .module_policy import registry as validate_registry
 
@@ -393,7 +412,7 @@ class ModuleImports:
             try:
                 self.app.store.get(npc)
             except ValueError:
-                if len(self.app.store.list_npcs()) >= 1000:
+                if len(self.app.store.list_npcs()) >= MAX_STORED_PROFILES:
                     return False
                 self.app.save_profile(dict(self.app.store.get(parent), id=npc))
         return True

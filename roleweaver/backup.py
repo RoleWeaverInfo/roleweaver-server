@@ -6,6 +6,7 @@ import re
 import time
 import secrets
 from .store import DEFAULT_NPC
+from .module_limits import MAX_STORED_PROFILES
 from .authoring import BUILD_DEFAULTS, creature_build, faction_ids, validate_lore
 from . import (
     safeguards,
@@ -42,7 +43,7 @@ def validate(data):
         raise ValueError("Invalid player identity salt")
     lore = text(data.get("world_lore"), 20000)
     profiles = data.get("npcs")
-    if not isinstance(profiles, list) or len(profiles) > 1000:
+    if not isinstance(profiles, list) or len(profiles) > MAX_STORED_PROFILES:
         raise ValueError("Invalid NPC list")
     ids, clean = set(), []
     for p in profiles:

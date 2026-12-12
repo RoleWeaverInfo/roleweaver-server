@@ -5,6 +5,10 @@ world-text translation to **Neverwinter Nights: Enhanced Edition servers running
 NWNX:EE**. It runs alongside your game server. Server owners and DMs use its browser
 dashboard; players interact through the normal NWN:EE client.
 
+The development branch adds [NPC and companion improvements](docs/PW-NPC-IMPROVEMENTS.md):
+area filtering, clothing fallback, player-visible quest context, recruited companion
+inventory, public companion conversations, quiet Village Life and Claude API support.
+
 ## Choose a download
 
 **Version 1.0.1** — the coordinated Server Add-on and Windows remote-installer update.
@@ -38,6 +42,9 @@ This is not a native Windows server package; players use their usual NWN:EE clie
   [Conversion guide and limits](docs/MODULE-CONVERSION.md).
   The [Briarford Watch test world](docs/PW-CONVERSION-TEST-WORLD.md) includes native
   and compiled-only import cases, a quest, a merchant and a multiplayer checklist.
+  A scoped [Frozen North Academy or city conversion](docs/MODULE-CONVERSION.md#frozen-north-academy-pilot)
+  adds per-player quest awareness, native merchant integration and companion
+  conversation support while retaining the world's original quest scripts.
 
 - **AI NPCs:** personalities, persistent memories, scoped lore, perception,
   approved movement, patrols, NPC visits, inventory tasks and assistance.

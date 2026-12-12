@@ -10,6 +10,7 @@
 #include "rw_tr_names"
 #include "rw_tr_nodes"
 #include "rw_health"
+#include "rw_import"
 void RWFinishMove(object npc, location destination, string request, int epoch)
 {
     int ok = GetIsObjectValid(npc) && !GetIsDMPossessed(npc) && GetLocalInt(npc, "rw_epoch") == epoch
@@ -25,6 +26,7 @@ void main()
     object m = GetModule();
     int tick = GetLocalInt(m, "rw_tick") + 1;
     SetLocalInt(m, "rw_tick", tick);
+    RWImportNearby();
     object participant = GetFirstPC();
     while (GetIsObjectValid(participant))
     {
@@ -37,6 +39,7 @@ void main()
         participant = GetNextPC();
     }
     json hello = RWBase("hello", OBJECT_INVALID);
+    hello=JsonObjectSet(hello,"import_activity_protocol",JsonInt(1));
     hello = JsonObjectSet(hello,"conversation_protocol",JsonInt(2));
     hello = JsonObjectSet(hello,"conversation",RWConversationPolicy());
     hello = JsonObjectSet(hello,"conversation_revision",JsonString(GetLocalString(m,"rw_talk_revision")));
@@ -110,6 +113,16 @@ void main()
         string raw = NWNX_Redis_GetResultAsString(result);
         if (resultType == NWNX_REDIS_RESULT_NULL || raw == "") break;
         json cmd = JsonParse(raw);
+        if(RWS(cmd,"kind")=="import_activity")
+        {
+            json areas=JsonObjectGet(cmd,"areas");int valid=JsonGetType(areas)==JSON_TYPE_ARRAY && JsonGetLength(areas)<=256,j;
+            for(j=0;j<JsonGetLength(areas) && valid;j++)
+                valid=JsonGetType(JsonArrayGet(areas,j))==JSON_TYPE_STRING && GetStringLength(JsonGetString(JsonArrayGet(areas,j)))<=16;
+            if(valid && RWS(cmd,"world")==RWWorld() && RWS(cmd,"session")==GetLocalString(m,"rw_session")
+                && RWI(cmd,"expires")>=tick && RWI(cmd,"expires")<=tick+5)
+                SetLocalString(m,"rw_import_activity_areas",JsonDump(areas));
+            continue;
+        }
         if(RWS(cmd,"kind")=="companion_config" || RWS(cmd,"kind")=="companion_reply" || RWS(cmd,"kind")=="companion_preferences_reply" || RWS(cmd,"kind")=="companion_visit_reply"){RWCPReply(cmd);continue;}
         if(RWS(cmd,"kind")=="translation_dialogue_reply"){if(RWI(cmd,"on_demand"))RWTrNodeReply(cmd);continue;}
         if(RWS(cmd,"kind")=="translation_names_reply"){RWTrNamesReply(cmd);continue;}
@@ -160,6 +173,7 @@ void main()
         if (GetIsObjectValid(npc) && RWS(cmd, "session") == GetLocalString(m, "rw_session") && RWI(cmd, "epoch") == GetLocalInt(npc, "rw_epoch") && RWI(cmd, "expires") >= tick && RWI(cmd, "expires") <= tick + 5)
         {
             string kind = RWS(cmd, "kind");
+            if(kind=="party_context"){RWPartyBanterPrepare(npc,cmd);continue;}
             if(kind=="interaction_setup")ok=RWInteractionSetup(npc,cmd);
             if(kind=="payment_offer")
             {
@@ -246,8 +260,9 @@ void main()
                     && ((scene && RWSceneSpeech(npc,peer,cmd)) || (!scene && !RWHasConversation(npc) && !RWHasConversation(peer)))
                     && GetLocalInt(peer,"rw_epoch")==RWI(cmd,"peer_epoch") && GetArea(peer)==GetArea(npc)
                     && GetDistanceBetween(npc,peer)<=(scene?15.0:6.0) && LineOfSightObject(npc,peer)
-                    && GetObjectSeen(peer,npc) && GetObjectSeen(npc,peer)
+                    && RWAreaCreatureVisible(npc,peer) && RWAreaCreatureVisible(peer,npc)
                     && GetLocalString(npc,"rw_action_status")!="running" && GetLocalString(peer,"rw_action_status")!="running"
+                    && (!RWI(cmd,"party") || RWPartyBanterCurrent(npc,peer,cmd))
                     && RWS(cmd,"request")!=GetLocalString(npc,"rw_checkin_last") && GetStringLength(speech)>0 && GetStringLength(speech)<=1000)
                 {
                     SetLocalString(npc,"rw_checkin_last",RWS(cmd,"request"));
@@ -276,7 +291,11 @@ void main()
                     }
                     // Commit a story proposal only after its reviewed speech reached the game.
                     string hook=GetLocalString(m,"rw_story_reply_hook");
-                    if(ok && hook!="" && RWS(cmd,"story_action")!="")
+                    if(ok && RWS(cmd,"story_action")=="story:rw_party_inventory")
+                    {
+                        if(!RWPartyInventoryReply(npc,listener,cmd))SendMessageToPC(listener,"Your companion's inventory is unavailable. Approach them outside combat and ask again.");
+                    }
+                    else if(ok && hook!="" && RWS(cmd,"story_action")!="")
                     {
                         SetLocalString(npc,"rw_story_reply",JsonDump(cmd));
                         ExecuteScript(hook,npc);

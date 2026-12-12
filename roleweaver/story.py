@@ -51,6 +51,8 @@ def facts(value):
             "king_present",
             "own_testimony",
             "recorded_accounts",
+            "quests",
+            "companion_relationship",
         )
         if key in value
     }

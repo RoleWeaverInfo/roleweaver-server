@@ -270,7 +270,21 @@ class DialogueService:
                     )
                 if available_actions and request_config.get("provider") != "offline":
                     profile["controlled_actions"] = available_actions
-                planned_action = ""
+                planned_action = nearby.requested_visit(
+                    speech,
+                    [
+                        dict(
+                            id=a["id"],
+                            label=state.get("nearby_targets", {})
+                            .get(a["id"].partition(":")[2], {})
+                            .get("label", ""),
+                        )
+                        for a in available_actions
+                        if a["id"].startswith("visit:")
+                    ],
+                )
+                if planned_action:
+                    profile["planned_action"] = planned_action
                 if (
                     profile.get("encounter")
                     and request_config.get("provider") != "offline"
@@ -392,6 +406,9 @@ class DialogueService:
                     ),
                     story_token=story_context.get("token", ""),
                     action_generation=generation,
+                    action_topic=(
+                        speech[:600] if action_choice.startswith("visit:") else ""
+                    ),
                     price_stamp=price_stamp,
                 )
                 self.last_reply[npc] = time.monotonic()

@@ -5,6 +5,7 @@
 #include "rw_settings"
 #include "rw_talk_inc"
 #include "nwnx_chat"
+#include "rw_clothing"
 
 // Only these namespaced keys are used. Redis remains on the local VM.
 string RWKey(string suffix) { return RW_REDIS_PREFIX + ":" + suffix; }
@@ -12,11 +13,25 @@ string RWWorld() { return RW_WORLD; }
 string RWS(json value, string key) { return JsonGetString(JsonObjectGet(value, key)); }
 int RWI(json value, string key) { return JsonGetInt(JsonObjectGet(value, key)); }
 
+string RWSpokenPunctuation(string text)
+{
+    string spoken="";int i;
+    for(i=0;i<GetStringLength(text);i++)
+    {
+        string c=GetSubString(text,i,1);
+        if(c==";")spoken+=". ";
+        else if(GetSubString(text,i,2)=="--"){spoken+=", ";i++;}
+        else spoken+=c;
+    }
+    return spoken;
+}
+
 // Capture only successfully broadcast nearby speech. The separate script avoids
 // coupling the common bridge to companion inventory/menu dependencies. Suppress
 // callback capture while sending so registered chat hooks cannot record it twice.
 int RWPublicSpeak(string text, object speaker)
 {
+    if(!GetIsPC(speaker))text=RWSpokenPunctuation(text);
     object m=GetModule(); int sending=GetLocalInt(m,"rw_public_sending");
     SetLocalInt(m,"rw_public_sending",TRUE);
     int ok=NWNX_Chat_SendMessage(NWNX_CHAT_CHANNEL_PLAYER_TALK,text,speaker);
@@ -204,6 +219,20 @@ json RWSurroundings(object npc)
 }
 void RWState(object npc)
 {
+    // Recruitment/dismissal frameworks may replace OnConversation. Keep their
+    // new handler behind our wrapper, rather than losing AI or their behavior.
+    string wrapper=GetLocalString(npc,"rw_import_wrapper");
+    if(wrapper!="" && GetLocalString(npc,"rw_import_profile")!="" && !GetIsDMPossessed(npc))
+    {
+        string current=GetEventScript(npc,EVENT_SCRIPT_CREATURE_ON_DIALOGUE);
+        // rw_talk is our own delegating shim installed by RWBind, never a
+        // replacement native handler. Remembering it would bypass native AI.
+        if(current!=wrapper && current!="" && current!="rw_talk")
+        {
+            SetLocalString(npc,"rw_import_handler",current);
+            SetEventScript(npc,EVENT_SCRIPT_CREATURE_ON_DIALOGUE,wrapper);
+        }
+    }
     json v = RWBase("state", npc);
     json peers=JsonArray();
     int j;
@@ -212,7 +241,7 @@ void RWState(object npc)
         object peer=GetNearestObject(OBJECT_TYPE_CREATURE,npc,j);
         if(!GetIsObjectValid(peer) || GetDistanceBetween(peer,npc)>6.0) break;
         if(peer!=npc && GetLocalString(peer,"rw_id")!="" && !GetIsPC(peer) && !GetIsDMPossessed(peer)
-            && GetArea(peer)==GetArea(npc) && GetObjectSeen(peer,npc) && LineOfSightObject(npc,peer))
+            && GetArea(peer)==GetArea(npc) && RWAreaCreatureVisible(npc,peer) && LineOfSightObject(npc,peer))
             peers=JsonArrayInsert(peers,JsonString(GetLocalString(peer,"rw_id")));
     }
     v=JsonObjectSet(v,"nearby_npcs",peers);
@@ -233,6 +262,12 @@ void RWState(object npc)
     }
     v=JsonObjectSet(v,"awareness_protocol",JsonInt(1));
     v=JsonObjectSet(v,"village_protocol",JsonInt(1));
+    v=JsonObjectSet(v,"player_companion",JsonInt(GetIsPC(GetMaster(npc))));
+    object owner=GetMaster(npc);
+    v=JsonObjectSet(v,"party_context_protocol",JsonInt(1));
+    v=JsonObjectSet(v,"party_owner",JsonString(GetIsPC(owner)?GetObjectUUID(owner):""));
+    // The service hashes this identity before retaining it. It never enters an AI prompt.
+    v=JsonObjectSet(v,"party_owner_key",JsonString(GetIsPC(owner)?GetPCPublicCDKey(owner)+":"+GetName(owner):""));
     v=JsonObjectSet(v,"conversation_active",JsonInt(RWHasConversation(npc)));
     v=JsonObjectSet(v,"surroundings",RWSurroundings(npc));
     v=JsonObjectSet(v,"perception_protocol",JsonInt(3));
@@ -363,6 +398,7 @@ int RWHasSlot()
 
 void RWBind(object npc, string id, object dm)
 {
+    DelayCommand(3.0,RWEnsureClothing(npc));
     object m = GetModule();
     if (!RWValidID(id) || !GetIsObjectValid(npc) || GetObjectType(npc) != OBJECT_TYPE_CREATURE || GetIsPC(npc) || GetIsDM(npc) || GetIsDMPossessed(npc))
     { SendMessageToPC(dm, "Role Weaver: invalid ID or creature."); return; }

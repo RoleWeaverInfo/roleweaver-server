@@ -185,6 +185,12 @@ def main():
                     (Path(__file__).parent / "static/actions.js").read_bytes(),
                     "application/javascript; charset=utf-8",
                 )
+            if parsed.path == "/village-areas.js":
+                return self.respond(
+                    200,
+                    (Path(__file__).parent / "static/village-areas.js").read_bytes(),
+                    "application/javascript; charset=utf-8",
+                )
             if parsed.path == "/api/translations":
                 return self.respond(200, app.translations.status())
             if parsed.path == "/api/translation-diagnostics":
@@ -405,6 +411,13 @@ def main():
                         )
                     elif self.path == "/api/merchant-example":
                         result = app.merchant_example()
+                    elif self.path == "/api/village-area":
+                        return self.respond(
+                            200,
+                            app.save_village_area(
+                                body.get("area"), body.get("settings")
+                            ),
+                        )
                     elif self.path == "/api/action-policy":
                         result = app.save_action_policy(body["npc"], body["policy"])
                     elif self.path == "/api/patrol":

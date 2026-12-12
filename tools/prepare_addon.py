@@ -17,8 +17,12 @@ from build_addon import settings, ENTRY_SCRIPTS
 ROOT = Path(__file__).resolve().parents[1]
 ENTRIES = tuple(name for name in ENTRY_SCRIPTS if name != "rw_load")
 INCLUDES = (
+    "rw_clothing",
+    "rw_story_ctx",
+    "rw_cp_social",
     "rw_inc",
     "rw_core",
+    "rw_import",
     "rw_hearing",
     "rw_companion",
     "rw_cp_base",

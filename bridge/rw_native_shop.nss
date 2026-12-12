@@ -60,7 +60,22 @@ void RWNativeShopFinish(object npc,object pc,object store,int epoch,int ticket,s
     if(!RWNativeShopCustomer(npc,pc) || RWNativeStore(npc)!=store || GetLocalInt(npc,"rw_epoch")!=epoch
         || GetLocalInt(pc,"rw_shop_open_ticket")!=ticket || GetLocalString(GetModule(),"rw_session")!=session
         || GetLocalString(npc,"rw_import_revision")!=revision)return;
-    OpenStore(store,pc,GetLocalInt(npc,"rw_native_buy"),GetLocalInt(npc,"rw_native_sell"));
+    // Administrator-installed world adapter. The player/model cannot select a
+    // script. All normal live-customer, revision and unique-store checks above
+    // still apply; the adapter owns custom restocking/appraisal rules.
+    string hook=GetLocalString(GetModule(),"rw_native_shop_hook");
+    if(hook!="")
+    {
+        object m=GetModule();
+        SetLocalObject(m,"rw_native_customer",pc);
+        SetLocalObject(m,"rw_native_merchant",npc);
+        SetLocalObject(m,"rw_native_store_object",store);
+        ExecuteScript(hook,m);
+        DeleteLocalObject(m,"rw_native_customer");
+        DeleteLocalObject(m,"rw_native_merchant");
+        DeleteLocalObject(m,"rw_native_store_object");
+    }
+    else OpenStore(store,pc,GetLocalInt(npc,"rw_native_buy"),GetLocalInt(npc,"rw_native_sell"));
 }
 
 int RWNativeShopOpen(object npc,object pc,string revision)

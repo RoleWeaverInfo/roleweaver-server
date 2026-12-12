@@ -7,7 +7,7 @@ int RWNearbyVisible(object npc,object target)
     return GetIsObjectValid(target) && target!=npc && !GetIsPC(target) && !GetIsDM(target)
         && !GetIsDMPossessed(target) && GetArea(target)==GetArea(npc)
         && LineOfSightObject(npc,target)
-        && (GetObjectType(target)!=OBJECT_TYPE_CREATURE || (!GetIsDead(target) && GetObjectSeen(target,npc)));
+        && (GetObjectType(target)!=OBJECT_TYPE_CREATURE || (!GetIsDead(target) && RWAreaCreatureVisible(npc,target)));
 }
 
 int RWNearbyStart(object npc,json cmd)

@@ -1,5 +1,6 @@
 // Isolated disposable module only. No player impersonation or production hooks.
 #include "rw_companion"
+#include "rw_story_ctx"
 void Check(int ok,string label){WriteTimestampedLogEntry("RW_VISIT_TEST "+(ok?"PASS ":"FAIL ")+label);}
 void main()
 {
@@ -13,6 +14,7 @@ void main()
     json cfg=JsonParse("{\"visits\":{\"enabled\":1,\"players\":1,\"radius\":20,\"receivers\":[\"visit_peer\"]}}");
     RWCPVConfig(cfg);Check(RWCPVEnabled(),"valid server policy accepted");
     Check(RWCPVReceiver(peer) && RWCPVTarget(familiar,peer),"idle approved visible NPC can receive a visit");
+    SetLocalString(peer,"rw_dialog_mode","original");Check(!RWCPVReceiver(peer),"original dialogue mode blocks AI visits");DeleteLocalString(peer,"rw_dialog_mode");
     SetLocalString(peer,"rw_mode","paused");Check(!RWCPVTarget(familiar,peer),"paused NPC cannot receive visit");SetLocalString(peer,"rw_mode","auto");
     SetLocalString(peer,"rw_action_status","running");Check(!RWCPVTarget(familiar,peer),"running NPC action not interrupted");DeleteLocalString(peer,"rw_action_status");
     SetLocalString(peer,"rw_live_scene","encounter");Check(!RWCPVTarget(familiar,peer),"live encounter actors excluded");DeleteLocalString(peer,"rw_live_scene");
@@ -37,5 +39,12 @@ void main()
     Check(!RWCPVPlayerChat(peer,"/rw companion reply forged"),"nonplayer cannot impersonate a recipient reply");
     RWCPVCancel(familiar,"fixture cancellation",FALSE);
     Check(GetLocalString(familiar,"rw_cpv_id")=="","cancellation clears active visit");
+    Check(!RWPartyBanterAllowed(familiar,peer,""),"unowned actors cannot read party journals");
+    Check(!RWPartyBanterAllowed(familiar,OBJECT_INVALID,""),"missing peer cannot receive party context");
+    json journal=JsonParse("{\"quests\":[{\"stage\":1,\"journal\":\"Find the captain.\"}]}");
+    json changed=JsonParse("{\"quests\":[{\"stage\":2,\"journal\":\"Return the ledger.\"}]}");
+    Check(RWPartyQuestStamp(journal)!=RWPartyQuestStamp(changed),"quest progression invalidates old party context");
+    Check(RWPartyQuestStamp(JsonObject())=="[]","missing journal supplies no quest knowledge");
+    Check(RWSpokenPunctuation("Wait;listen--a well-made bell.")=="Wait. listen, a well-made bell.","AI punctuation is natural and preserves ordinary hyphens");
     WriteTimestampedLogEntry("RW_VISIT_TEST FINISHED");
 }

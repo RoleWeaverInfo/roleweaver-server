@@ -389,6 +389,7 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
             peer != npc
             and state.get("session") == self.states.get(npc, {}).get("session")
             and permission.get("nearby", {}).get("receive")
+            and (not state.get("import_profile") or self.module_imports.allows(peer))
             and time.monotonic() - state.get("seen", 0) < 3
             and state.get("mode") == "auto"
             and not state.get("dead")
@@ -439,11 +440,19 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
                 checkins={"visit": peer},
                 checkin_cooldown=self.visit_cooldown(npc),
                 social=bool(job.get("village")),
+                topic=job.get("visit_topic", ""),
             ),
         )
 
     def run_action(
-        self, npc, choice, listener="", generation=None, patrol=False, village=False
+        self,
+        npc,
+        choice,
+        listener="",
+        generation=None,
+        patrol=False,
+        village=False,
+        topic="",
     ):
         if generation is not None and generation != self.generations.get(npc, 0):
             return
@@ -568,6 +577,7 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
             village=village,
             visit_peer=peer,
             visit_generation=self.generations.get(npc, 0),
+            visit_topic=topic[:600] if isinstance(topic, str) else "",
             status="pending",
             session=self.states[npc]["session"],
             started=time.monotonic(),

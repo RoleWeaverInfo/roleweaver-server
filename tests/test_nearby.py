@@ -12,6 +12,31 @@ class NearbyTests(unittest.TestCase):
     setUp = test_actions.ActionsTests.setUp
     tearDown = test_actions.ActionsTests.tearDown
 
+    def test_named_social_request_uses_only_unique_current_choices(self):
+        choices = [dict(id="visit:v3", label="Bim")]
+        for request in (
+            "ask Bim how he is doing",
+            "Could you please go ask Bim about the road?",
+            "Please speak with Bim",
+        ):
+            self.assertEqual(nearby.requested_visit(request, choices), "visit:v3")
+            self.assertTrue(nearby.conversation_request(request))
+        for request in (
+            "Don't ask Bim",
+            "Did you ask Bim?",
+            "Bim asked about me",
+            "ask Bimbo about it",
+            "Tell me about Bim",
+        ):
+            self.assertEqual(nearby.requested_visit(request, choices), "")
+        self.assertEqual(nearby.requested_visit("ask Bim how he is", []), "")
+        self.assertEqual(
+            nearby.requested_visit(
+                "ask Bim how he is", choices + [dict(id="visit:v4", label="Bim")]
+            ),
+            "",
+        )
+
     def ready(self, **permissions):
         rows = [
             dict(
@@ -136,7 +161,7 @@ class NearbyTests(unittest.TestCase):
         self.app.states["guard"]["conversation_active"] = 1
         self.assertNotIn("visit:v3", self.ids())
         self.app.states["guard"]["conversation_active"] = 0
-        self.app.run_action("mira", "visit:v3")
+        self.app.run_action("mira", "visit:v3", topic="Ask Guard about the bridge")
         with patch.object(self.app, "start_checkin") as start:
             self.app.visit_tick("mira")
             start.assert_not_called()
@@ -144,6 +169,38 @@ class NearbyTests(unittest.TestCase):
             self.app.visit_tick("mira")
             self.app.visit_tick("mira")
             self.assertEqual(start.call_count, 1)
+            self.assertEqual(
+                start.call_args.args[2]["topic"], "Ask Guard about the bridge"
+            )
+
+    def test_party_banter_is_stationary_bounded_and_yields_to_players(self):
+        self.ready(talk=True, receive=True)
+        self.peer()
+        from roleweaver import village
+
+        control = dict(village.AREA_DEFAULT, activity="quiet", enable_imported=True)
+        self.app.action_config["village_areas"] = {"inn": control}
+        self.state.update(player_companion=1, nearby_players=1, area_resref="inn")
+        self.app.village_runtime["mira"] = dict(session="game", next=0)
+        with patch.object(self.app.pool, "submit") as submit:
+            self.app.village_tick("mira", self.state)
+        self.assertEqual(submit.call_count, 1)
+        self.assertEqual(self.app.checkin["pair"], ["mira", "guard"])
+        self.assertNotIn("mira", self.app.action_jobs)
+        self.assertEqual(len(self.app.village_visit_times), 1)
+        self.app.cancel_checkin("mira")
+        self.app.checkin_working = 0
+        self.app.village_runtime["mira"]["next"] = 0
+        with patch.object(self.app.pool, "submit") as submit:
+            self.app.village_tick("mira", self.state)
+        submit.assert_not_called()
+        self.app.village_visit_times = []
+        self.app.checkin_last.clear()
+        self.app.village_runtime["mira"]["next"] = 0
+        self.state["conversation_active"] = 1
+        with patch.object(self.app.pool, "submit") as submit:
+            self.app.village_tick("mira", self.state)
+        submit.assert_not_called()
 
     def test_failed_or_revoked_visit_never_starts_conversation(self):
         for status, generation in (("timed out", 0), ("completed", 999)):

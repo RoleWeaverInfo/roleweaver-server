@@ -12,6 +12,9 @@
       <label for="mi-user_dir">NWN user folder</label><input id="mi-user_dir">
       <label for="mi-content_root">HAK folder</label><input id="mi-content_root">
       <label for="mi-source_dir">NWScript source folder (top-level .nss files)</label><input id="mi-source_dir">
+      <label for="mi-area_scope">Pilot areas (optional, comma-separated area resource names)</label><input id="mi-area_scope" placeholder="acad_lobby,acad_train">
+      <label for="mi-blueprint_scope">Additional spawned NPC blueprints for the pilot</label><input id="mi-blueprint_scope" placeholder="hen_bim,militia">
+      <p>Leave pilot areas empty to review the whole cast. A pilot includes residents and their matching blueprints; other areas keep their original conversations.</p>
     </details>
     <p><button id="mi-import" class="primary">Import and review</button> <button id="mi-refresh">Refresh import list</button></p>
     <label for="mi-list">Saved imports</label><select id="mi-list"><option value="">Choose an import</option></select>
@@ -148,7 +151,7 @@
   }
   $('import').onclick = () => task(async () => {
     if (dirty && !confirm('Discard unsaved review changes and start another import?')) return;
-    const config = Object.fromEntries(['game_root', 'user_dir', 'content_root', 'source_dir'].map(key => [key, $(key).value.trim()]));
+    const config = Object.fromEntries(['game_root', 'user_dir', 'content_root', 'source_dir', 'area_scope', 'blueprint_scope'].map(key => [key, $(key).value.trim()]));
     const file = $('file').files[0]; let data;
     if (file) {
       if (file.size > 1024 ** 3) throw Error('Choose a module smaller than 1 GB for this milestone.');

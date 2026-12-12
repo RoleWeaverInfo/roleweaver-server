@@ -267,7 +267,11 @@ def export_bundle(source, review, config, output, progress=lambda text: None):
             gff(raw)
             documents[key] = read(raw)
             fields = documents[key][1][1]
-        wrapper = script_name(row["id"] + ":talk")
+        # Metadata keeps character identity separate. Identical native handlers
+        # and conversations can share one wrapper across thousands of placements.
+        wrapper = script_name(
+            row["original_handler"] + ":" + row["conversation"] + ":talk"
+        )
         scripts[wrapper] = (
             '#include "rw_import"\nvoid main(){RWImportConversation('
             + literal(row["original_handler"])
@@ -276,6 +280,12 @@ def export_bundle(source, review, config, output, progress=lambda text: None):
             + ");}\n"
         )
         fields["ScriptDialogue"] = (11, wrapper.encode())
+        set_local(fields, "rw_import_wrapper", wrapper)
+        set_local(fields, "rw_import_handler", row["original_handler"])
+        if row.get("area_scope"):
+            set_local(
+                fields, "rw_import_scope", "," + ",".join(row["area_scope"]) + ","
+            )
         mode = review["default_mode"] if row["mode"] == "inherit" else row["mode"]
         for name, value in (
             ("rw_import_profile", row["id"]),
@@ -304,7 +314,19 @@ def export_bundle(source, review, config, output, progress=lambda text: None):
         }
     ):
         progress("Preparing dialogue: " + name)
-        raw, wrappers, info = prepare_dialogue(name, archive.get(name, 2029), res)
+        if (name, 2029) in archive.index:
+            original_dialogue = archive.get(name, 2029)
+        else:
+            original_dialogue, origin = res.get(name, 2029)
+            approved = config.get("reviewed_external_dialogues", {}).get(name)
+            if (
+                not approved
+                or hashlib.sha256(original_dialogue).hexdigest() != approved
+            ):
+                raise ValueError(
+                    "External dialogue requires a reviewed checksum: " + name
+                )
+        raw, wrappers, info = prepare_dialogue(name, original_dialogue, res)
         changed[name, 2029] = raw
         scripts.update(wrappers)
         dialogues.append(info)
@@ -337,7 +359,16 @@ def export_bundle(source, review, config, output, progress=lambda text: None):
             dict(
                 name=n,
                 type=k,
-                original_sha256=hashlib.sha256(archive.get(n, k)).hexdigest(),
+                original_sha256=(
+                    hashlib.sha256(archive.get(n, k)).hexdigest()
+                    if (n, k) in archive.index
+                    else None
+                ),
+                external_sha256=(
+                    config.get("reviewed_external_dialogues", {}).get(n)
+                    if (n, k) not in archive.index
+                    else None
+                ),
                 sha256=hashlib.sha256(v).hexdigest(),
             )
             for (n, k), v in changed.items()

@@ -10,7 +10,7 @@ import re
 import secrets
 import time
 
-from . import companion_preferences, guardrails, provider, safeguards
+from . import companion_preferences, guardrails, provider, safeguards, party_banter
 
 
 def policy(config):
@@ -102,6 +102,7 @@ class CompanionVisitService:
         state = self.states.get(peer, {})
         return bool(
             peer in self.companion_visit_receivers()
+            and (not state.get("import_profile") or self.module_imports.allows(peer))
             and state.get("object") == row["target"]
             and state.get("epoch") == row["peer_epoch"]
             and time.monotonic() - state.get("seen", 0) < 4
@@ -153,6 +154,12 @@ class CompanionVisitService:
         if not choice:
             return
         event = pending["event"]
+        scope = party_banter.identity(
+            self.config["world_id"], self.salt, event["owner"]
+        )
+        peer_state = self.states.get(choice.get("peer"), {})
+        if choice["peer_kind"] != "npc" or peer_state.get("party_identity") != scope:
+            scope = ""
         self.companion_visits[request] = dict(
             id=request,
             npc=pending["npc"],
@@ -167,6 +174,7 @@ class CompanionVisitService:
             deadline=time.monotonic() + 280,
             working=False,
             waiting=None,
+            party_scope=scope,
         )
 
     def companion_visit_valid(self, item):
@@ -191,8 +199,17 @@ class CompanionVisitService:
             row = item["choice"]
             peer = row["peer"]
             current = self.states.get(peer, {})
+            if (
+                item.get("party_scope")
+                and current.get("party_identity") != item["party_scope"]
+            ):
+                return False
             return bool(
                 peer in self.companion_visit_receivers()
+                and (
+                    not current.get("import_profile")
+                    or self.module_imports.allows(peer)
+                )
                 and current.get("session") == item["event"]["session"]
                 and current.get("object") == row["target"]
                 and current.get("epoch") == row["peer_epoch"]
@@ -327,7 +344,9 @@ class CompanionVisitService:
                     self.companion_visit_command(item, "return")
                 return
             if phase == "report":
-                text = safeguards.scrub(report(item), self.safeguard_policy)[0]
+                text = provider.game_speech(
+                    safeguards.scrub(report(item), self.safeguard_policy)[0]
+                )
                 self.companion_visit_command(item, "report", text)
                 return
             if item["npc"] in self.companion_work or len(self.companion_work) >= 2:
@@ -350,13 +369,29 @@ class CompanionVisitService:
         # Separate from the owner's private transcript. A world NPC may receive
         # the spoken question, never the companion's memories or private task.
         peer = item["choice"].get("peer")
+        if item.get("party_scope") and peer:
+            speaker = item["npc"] if who == "familiar" else peer
+            listener = peer if who == "familiar" else item["npc"]
+            self.store.message(
+                speaker, party_banter.thread(item["party_scope"], listener), "npc", text
+            )
+            self.store.message(
+                listener,
+                party_banter.thread(item["party_scope"], speaker),
+                "player",
+                self.store.get(speaker)["name"] + " said (unverified): " + text,
+            )
         self.store.message(
             item["npc"],
             "visit:" + item["id"],
             "npc" if who == "familiar" else "player",
             text,
         )
-        if peer and item["choice"]["peer_kind"] == "npc":
+        if (
+            peer
+            and item["choice"]["peer_kind"] == "npc"
+            and not item.get("party_scope")
+        ):
             self.store.message(
                 peer,
                 "npc:" + item["npc"],
@@ -399,6 +434,12 @@ class CompanionVisitService:
                         else self.store.get(item["npc"])["name"]
                     ),
                 )
+                if item.get("party_scope"):
+                    other = item["choice"]["peer"] if phase == "ask" else item["npc"]
+                    profile["party_bond"] = party_banter.relationship(
+                        self.store, actor, other, item["party_scope"]
+                    )
+                    memories = []
                 history = [
                     dict(
                         speaker=(

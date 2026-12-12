@@ -144,6 +144,7 @@ def generate(config, instruction, context, review=False):
 
 def request(config, system, context, max_tokens=1400, retry_format=False):
     """Shared bounded JSON transport for authoring and scene direction."""
+    system += " Any proposed spoken dialogue must sound natural, with short sentences and ordinary commas. Do not use semicolons, double dashes, en dashes or em dashes in spoken lines."
     if config.get("provider") != "openai-compatible":
         raise ValueError("Configure an online or local LLM in LLM settings first")
     url = config["base_url"].rstrip("/") + "/chat/completions"

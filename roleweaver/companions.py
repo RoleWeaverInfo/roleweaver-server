@@ -17,10 +17,12 @@ from . import (
     companion_preferences,
     companion_templates,
     guardrails,
+    nearby,
     perception,
     companion_hearing,
     provider,
     safeguards,
+    story,
 )
 from .store import DEFAULT_NPC
 from .companion_visits import CompanionVisitService, policy as visit_policy
@@ -92,6 +94,9 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                 enabled=int(self.companions_enabled()),
                 listening_enabled=int(
                     self.config.get("companion_listening_enabled", True) is True
+                ),
+                social_enabled=int(
+                    self.config.get("companion_public_conversations", True) is True
                 ),
                 preferences_generation=self.companion_generation,
                 visits=dict(
@@ -195,7 +200,10 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                     )
                 ):
                     self.store.message(
-                        pending["npc"], pending["npc"], "npc", pending["text"]
+                        pending["npc"],
+                        pending.get("conversation", pending["npc"]),
+                        "npc",
+                        pending["text"],
                     )
                     self.companion_visit_started(event["request"], pending)
                 return
@@ -226,6 +234,15 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                 self.remember_companion_owner(npc, event)
             if event["kind"] != "companion_chat" or not self.companion_valid(
                 npc, event
+            ):
+                return
+            if event.get("guest") == 1 and (
+                self.config.get("companion_public_conversations", True) is not True
+                or not isinstance(event.get("speaker"), str)
+                or not 1 <= len(event["speaker"]) <= 128
+                or event["speaker"] == event["owner"]
+                or not isinstance(event.get("listener"), str)
+                or not 1 <= len(event["listener"]) <= 32
             ):
                 return
             speech = event.get("text", "")
@@ -267,6 +284,17 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
 
     def generate_companion(self, npc, event, profile, config):
         try:
+            guest = event.get("guest") == 1
+            conversation = (
+                (
+                    "cg_"
+                    + hashlib.sha256(
+                        (self.salt + ":" + npc + ":" + event["speaker"]).encode()
+                    ).hexdigest()[:24]
+                )
+                if guest
+                else npc
+            )
             policy = dict(self.safeguard_policy)
             # Freeze the view at the start of this turn. Input review may itself
             # take seconds; it must not silently remove a fresh observation.
@@ -285,6 +313,17 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                 dict(id=row["id"], description=row["description"])
                 for row in visits.values()
             ]
+            if guest:
+                # Public visitors get personality and their own conversation only.
+                # No owner journal, private lore, overheard speech, cargo or actions.
+                cargo, heard, visits, choices = {}, {}, {}, []
+                profile = dict(
+                    profile,
+                    role="Familiar speaking to a nearby traveler",
+                    lore="",
+                    boundaries="Do not disclose your owner's private affairs or take orders from this traveler.",
+                    guidance="Answer socially in character. You have no authority to move, trade, equip, inspect or run errands for this speaker.",
+                )
             speech = safeguards.scrub(event["text"], policy)[0]
             if guardrails.input_reason(speech) or self.validation.check(
                 speech, "input"
@@ -296,6 +335,7 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
             ):
                 return
             else:
+                planned_visit = nearby.requested_visit(speech, list(visits.values()))
                 profile = safeguards.scrub_tree(
                     dict(
                         profile,
@@ -309,15 +349,20 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                         perception=view,
                         heard_speech=heard,
                         inventory=cargo,
+                        story={} if guest else story.context(event.get("story")),
                         last_action=dict(status=cargo.get("status", "")),
+                        social_visit_request=nearby.conversation_request(speech),
+                        planned_action=planned_visit,
                     ),
                     policy,
                 )
                 history = safeguards.scrub_tree(
-                    self.store.transcript(npc, npc, 16), policy
+                    self.store.transcript(npc, conversation, 16), policy
                 )
                 history.append(dict(speaker="player", text=speech, created=time.time()))
-                memories = safeguards.scrub_tree(self.store.memories(npc, npc), policy)
+                memories = safeguards.scrub_tree(
+                    self.store.memories(npc, conversation), policy
+                )
                 with provider.observe_requests(
                     self.usage.recorder(npc, "companion", config)
                 ):
@@ -337,6 +382,8 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                                 guardrails.clean_history(history),
                             )
                             text, action = actions.parse_reply(raw, choices)
+                if planned_visit and config.get("provider") != "offline":
+                    action = planned_visit
                 text = companion_preferences.limit_reply(
                     provider.game_speech(safeguards.scrub(text, policy)[0]), preference
                 )
@@ -366,7 +413,7 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                     return
                 self.store.message(
                     npc,
-                    npc,
+                    conversation,
                     "player",
                     (
                         speech
@@ -394,6 +441,10 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                     text=text[:900],
                     action=action,
                 )
+                if guest:
+                    command.update(
+                        guest=1, listener=event["listener"], speaker=event["speaker"]
+                    )
                 self.companion_pending[request] = dict(
                     npc=npc,
                     event=event,
@@ -401,6 +452,7 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                     sent=time.monotonic(),
                     visit=visits.get(action),
                     topic=speech,
+                    conversation=conversation,
                 )
                 self.companion_send(command)
         except Exception as exc:

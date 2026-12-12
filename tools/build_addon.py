@@ -124,7 +124,11 @@ def audit(module, scripts=()):
     hits = sorted(name for name, data in blobs if b"RegisterChatScript" in data)
     reserved = set(ENTRY_SCRIPTS) | {
         "rw_inc",
+        "rw_import",
         "rw_core",
+        "rw_clothing",
+        "rw_story_ctx",
+        "rw_cp_social",
         "rw_hearing",
         "rw_companion",
         "rw_cp_base",
@@ -208,7 +212,11 @@ def build(module, output, native, world, prefix, owner, chat, scripts=()):
     for name in (
         *ENTRY_SCRIPTS,
         "rw_inc",
+        "rw_import",
         "rw_core",
+        "rw_clothing",
+        "rw_story_ctx",
+        "rw_cp_social",
         "rw_hearing",
         "rw_companion",
         "rw_cp_base",

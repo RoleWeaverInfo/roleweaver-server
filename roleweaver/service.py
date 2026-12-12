@@ -18,6 +18,7 @@ from . import (
     story,
     perception,
     nearby,
+    party_banter,
 )
 from .companions import CompanionService
 from .action_service import ActionService
@@ -285,6 +286,12 @@ class Service(
                 ),
                 "error": self.error,
                 "npcs": self.store.list_npcs(),
+                "npc_areas": {
+                    p["id"]: self.module_imports.registry.get(
+                        self.states.get(p["id"], {}).get("import_profile", p["id"]), {}
+                    ).get("areas", [])
+                    for p in self.store.list_npcs()
+                },
                 "states": states,
                 "placements": self.store.placements(),
                 "diagnostics": {
@@ -325,6 +332,7 @@ class Service(
         if kind == "hello":
             with self.lock:
                 self.companion_hello(event)
+                self.village_hello(event)
         if kind in ("companion_state", "companion_chat", "companion_ack"):
             self.companion_event(event)
             return
@@ -449,6 +457,7 @@ class Service(
                         for k in (
                             "source",
                             "area",
+                            "player_companion",
                             "area_resref",
                             "area_tag",
                             "x",
@@ -465,6 +474,15 @@ class Service(
                 )
                 self.states[npc]["import_sent"] = previous.get("import_sent", 0)
                 self.states[npc]["seen"] = time.monotonic()
+                self.states[npc]["party_context_protocol"] = event.get(
+                    "party_context_protocol", 0
+                )
+                self.states[npc]["party_owner"] = event.get("party_owner", "")
+                self.states[npc]["party_identity"] = party_banter.identity(
+                    self.config.get("world_id", ""),
+                    self.salt,
+                    event.get("party_owner_key", ""),
+                )
                 if event.get("import_profile"):
                     self.module_imports.sync(npc, event)
                 self.states[npc]["combat_phase"] = event.get("combat_phase", "")
@@ -601,6 +619,8 @@ class Service(
                     self.live_ack(pending, event)
                 elif pending and pending["kind"] == "checkin_say":
                     self.checkin_ack(pending, event)
+                elif pending and pending["kind"] == "party_context":
+                    self.party_context_ack(pending, event)
                 elif pending and pending["kind"] == "merchant_stock_edit":
                     self.merchant_ack(pending, event)
                 elif pending and pending["kind"] in (
@@ -675,6 +695,7 @@ class Service(
                                 pending["action_choice"],
                                 pending.get("listener", ""),
                                 pending.get("action_generation"),
+                                topic=pending.get("action_topic", ""),
                             )
                         except ValueError:
                             self.action_notice = (

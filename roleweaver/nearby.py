@@ -24,10 +24,42 @@ def conversation_request(speech):
         and re.search(
             r"\b(?:talk|speak|chat|converse)\s+(?:to|with)\b|"
             r"\bcheck\s+(?:in\s+)?(?:on|with)\b|"
+            r"\bask\s+[^.!?\n]{1,80}\b(?:about|how|what|where|when|why|whether|if|a question)\b|"
             r"\b(?:go|walk|head)\b[^.!?\n]{0,60}\b(?:talk|speak|chat|visit)\b",
             speech,
             re.IGNORECASE,
         )
+    )
+
+
+def requested_visit(speech, choices):
+    """Resolve only an explicit named request against already permitted visits.
+
+    The model still handles other wording. Names must be unique among the live
+    options; mentioning a person, a past errand or a prohibition grants nothing.
+    """
+    match = re.match(
+        r"^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+)?"
+        r"(?:please\s+)?(?:go\s+(?:and\s+)?)?"
+        r"(?:ask\s+|(?:talk|speak|chat)\s+(?:to|with)\s+|check\s+(?:in\s+)?(?:on|with)\s+)",
+        speech.strip(),
+        re.IGNORECASE,
+    )
+    if not match:
+        return ""
+    rest = speech.strip()[match.end() :]
+    matches = [
+        row
+        for row in choices
+        if row.get("label")
+        and re.match(re.escape(row["label"]) + r"(?:\b|$)", rest, re.IGNORECASE)
+    ]
+    # One character may offer return/stay choices. Default to one exchange.
+    peers = {row.get("target", row["id"]) for row in matches}
+    if len(peers) != 1:
+        return ""
+    return next(
+        (row["id"] for row in matches if row.get("mode", "return") == "return"), ""
     )
 
 

@@ -85,6 +85,8 @@ def upload(handler, app):
                 "content_root",
                 "source_dir",
                 "analysis_bundle_root",
+                "area_scope",
+                "blueprint_scope",
             )
             if query.get(key)
         }

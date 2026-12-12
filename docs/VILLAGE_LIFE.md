@@ -1,5 +1,12 @@
 # Village Life
 
+The dashboard also offers [area activity controls](PW-NPC-IMPROVEMENTS.md#village-life),
+including quiet pacing, conversation caps and optional setup for converted NPCs.
+With the updated bridge, opted-in areas enroll nearby converted residents without
+requiring a player conversation first. Recruited NPCs stay with their party and
+can exchange occasional stationary remarks under the same area limits; village
+wandering never replaces their party orders.
+
 Village Life is an optional idle routine, disabled by default. It does not manage
 an economy, inventory, combat, or occupation schedules.
 
@@ -46,3 +53,10 @@ Village social visits may discuss interests, opinions and information from permi
 lore and memories, rather than only greetings or reports. They remain two turns.
 Five-second Testing pauses start after an action completes; movement and LLM
 response time are additional. Failed actions retain a longer retry backoff.
+
+Recruited party members can also exchange stationary remarks in opted-in areas.
+Their topics include the shared player's reached quest journal, visible surroundings
+and their own personal backgrounds. Delivered conversation is remembered separately
+for each player's party, allowing familiarity and friendships to develop over time.
+See [Party conversations and familiarity](PW-NPC-IMPROVEMENTS.md#party-conversations-and-familiarity)
+for context requirements, memory boundaries and familiar visits.

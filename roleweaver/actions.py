@@ -139,8 +139,11 @@ def migrate_policy(value):
 
 def settings(value=None):
     if value is None:
-        return dict(destinations={}, npcs={})
-    if not isinstance(value, dict) or set(value) != {"destinations", "npcs"}:
+        return dict(destinations={}, npcs={}, village_areas={})
+    if not isinstance(value, dict) or set(value) not in (
+        {"destinations", "npcs"},
+        {"destinations", "npcs", "village_areas"},
+    ):
         raise ValueError("Invalid controlled actions")
     if (
         not isinstance(value["destinations"], dict)
@@ -154,6 +157,7 @@ def settings(value=None):
         raise ValueError("Destination ID mismatch")
     return dict(
         destinations=points,
+        village_areas=village.area_controls(value.get("village_areas", {})),
         npcs={
             identifier(k): policy(migrate_policy(v), points)
             for k, v in value["npcs"].items()

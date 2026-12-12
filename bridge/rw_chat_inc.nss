@@ -1,5 +1,6 @@
 #include "rw_inc"
 #include "rw_companion"
+#include "rw_cp_social"
 #include "nwnx_chat"
 #include "rw_tr_dialog"
 object RWChatTarget(object speaker, string text)
@@ -69,6 +70,9 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
         if(RWCPHideChat(text)){if(moduleEvent)SetPCChatMessage("");else NWNX_Chat_SkipMessage();}
         return;
     }
+    if(channel==NWNX_CHAT_CHANNEL_PLAYER_TALK && GetIsPC(speaker) && !GetIsDM(speaker)
+        && !GetIsDMPossessed(speaker) && !GetIsPossessedFamiliar(speaker)
+        && RWCPGuestChat(speaker,text))return;
     if(channel==NWNX_CHAT_CHANNEL_PLAYER_TALK && GetIsPC(speaker)
         && !GetIsDMPossessed(speaker) && !GetIsPossessedFamiliar(speaker) && RWCPChat(speaker,text))
     {
@@ -180,20 +184,6 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     payload = JsonObjectSet(payload, "speech_format", JsonInt(1));
     if(GetLocalString(npc,"rw_import_profile")!="")RWEmit(RWNativeShopSnapshot(npc));
     else if(GetLocalInt(npc,"rw_merchant_enabled")){RWEmit(RWShopSnapshot(npc));payload=JsonObjectSet(payload,"merchant_quote",RWShopQuote(npc,speaker));}
-    // Optional module-owned story context. Player text never selects a script.
-    string storyHook = GetLocalString(m,"rw_story_context_hook");
-    if (storyHook != "")
-    {
-        SetLocalObject(m,"rw_story_pc",speaker);
-        SetLocalObject(m,"rw_story_npc",npc);
-        SetLocalString(m,"rw_story_event",RWS(payload,"event_id"));
-        DeleteLocalString(m,"rw_story_context");
-        ExecuteScript(storyHook,m);
-        string context = GetLocalString(m,"rw_story_context");
-        if(context!="") payload=JsonObjectSet(payload,"story",JsonParse(context));
-        DeleteLocalString(m,"rw_story_context");
-        DeleteLocalObject(m,"rw_story_pc");DeleteLocalObject(m,"rw_story_npc");
-        DeleteLocalString(m,"rw_story_event");
-    }
+    payload=JsonObjectSet(payload,"story",RWStoryContext(speaker,npc,RWS(payload,"event_id")));
     RWEmit(payload);
 }

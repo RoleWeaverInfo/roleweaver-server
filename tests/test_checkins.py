@@ -10,6 +10,27 @@ class CheckinTests(unittest.TestCase):
     setUp = test_actions.ActionsTests.setUp
     tearDown = test_actions.ActionsTests.tearDown
 
+    def test_requested_topic_guides_only_the_speakers_question(self):
+        item = self.ready()
+        item["topic"] = "Ask Mira how she is doing. PRIVATE TASK DETAIL"
+        with (
+            patch(
+                "roleweaver.checkins.provider.reply", return_value="How are you?"
+            ) as reply,
+            patch.object(self.app, "review_dialogue", return_value="allow"),
+            patch.object(self.app.validation, "check", return_value=""),
+        ):
+            self.app.generate_checkin(item)
+            self.assertIn("PRIVATE TASK DETAIL", str(reply.call_args.args[3]))
+            command = self.app.redis.last()
+            with patch.object(self.app.pool, "submit"):
+                self.app.event(dict(command, kind="ack", ok=1))
+            self.assertEqual(item["turn"], 1)
+            self.app.generate_checkin(item)
+            received = str(reply.call_args.args[1:])
+            self.assertIn("How are you?", received)
+            self.assertNotIn("PRIVATE TASK DETAIL", received)
+
     def test_generation_reviews_and_waits_for_game_before_recording(self):
         item = self.ready()
         self.app.checkin_working = 1
