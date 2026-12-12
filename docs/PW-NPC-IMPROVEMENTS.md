@@ -82,12 +82,31 @@ in an AI reply does not trigger recursive conversations. These changes require
 both the updated service and a rebuilt game bridge/module.
 
 Quiet allows at least five minutes between social attempts in an area; Normal
-uses three minutes and Lively ninety seconds. The default area cap is six attempted
-conversations per hour, with a server-wide ceiling of twenty. Each exchange has
-at most two AI replies and still uses the normal provider/request budgets. Failed
-attempts count too. Runtime counters reset on service restart. Player conversations,
-combat and DM control take priority; visits require a nearby player. Walking,
-resting and waves do not call an LLM.
+uses three minutes and Lively eighteen seconds. The default area cap is six attempted
+conversations per hour, with a server-wide ceiling of 300 and at least four
+seconds between starts across areas. Each exchange has at most two short AI replies
+and still uses the normal provider/request budgets. Failed attempts count too.
+Runtime counters reset on service restart. Player conversations, combat and DM
+control take priority. The service checks fresh engine-reported player hearing
+range for both speakers before ambient generation and again before each line.
+If the audience leaves, undelivered lines are discarded without conversation replay.
+Walking, resting and waves do not call an LLM.
+
+In Lively areas, eligible residents can start a stationary exchange after an initial
+2–3 second wait, without first completing a walk. Automatic NPC enrollment and
+provider response time add to that delay. Later exchanges share the eighteen-second
+area cooldown and the saved hourly cap (up to 150). Empty areas do not generate
+ambient conversations. Recruited companions can participate without changing their
+following orders. Directed errands and scripted patrol check-ins remain independent
+of this ambient audience requirement. Automatic Lively chatter allows the same
+speaker to initiate again after one minute, even with a different partner. Both
+participants get a 30-second break and the same pair cannot reverse roles to skip
+the one-minute pair cooldown. Eligible NPCs who last initiated longest ago get
+priority, with quieter partners preferred; this avoids native heartbeat order
+letting a companion dominate. Travel and slot rotation retain the recent-turn
+history. Directed player requests retain their existing rules. Lively imported residents do not
+consume saved home locations. Other activity levels use stationary chatter when
+the navigation-location list is full, keeping the 100-location limit for movement.
 
 ### Party conversations and familiarity
 

@@ -49,7 +49,7 @@ class VillageTests(unittest.TestCase):
                 "mira",
                 dict(
                     actions.DEFAULT_POLICY,
-                    enabled=True,
+                    enabled=False,
                     village=dict(village.DEFAULT, enabled=True),
                 ),
             )

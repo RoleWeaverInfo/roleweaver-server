@@ -122,10 +122,8 @@ def policy(value, destinations):
     result["village"] = life
     result["payment"] = payment
     result["npc_combat"] = combat
-    if life["enabled"] and (not result["enabled"] or not result["home"]):
-        raise ValueError(
-            "Village Life needs controlled actions enabled and a saved home"
-        )
+    if life["enabled"] and not result["enabled"]:
+        raise ValueError("Village Life needs actions enabled")
     if duty is not None:
         result["patrol"] = patrol.validate(duty, result["destinations"])
     return result

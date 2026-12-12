@@ -1,9 +1,29 @@
 # Village Life
 
+For noticeable ambience during short visits, choose **Lively** under **Controlled
+Actions → Village Life by area** and raise that area's hourly cap as needed (up to
+150). Nearby residents can exchange two short lines without first walking. The first
+attempt is scheduled 2–3 seconds after eligible NPCs are connected, followed by an
+area-wide pause of at least 18 seconds. There is one ambient exchange at a time,
+at least 4 seconds between starts across areas, and at most 300 attempts per hour
+across the server. Hearing-range player counts are checked before generation and
+before each line, so ambient replies are discarded when listeners leave. Existing
+individual conversation permissions, combat, native duties and player dialogue
+still take priority. Lively speakers wait at least one minute between automatic
+conversation starts, regardless of partner. Both participants get a 30-second
+break, and the same pair waits a minute even if the other NPC initiates. Among
+eligible speakers, those who have waited longest to start get priority; quieter
+partners are preferred. Travelling and slot rotation do not reset these timers.
+Player-requested exchanges use their existing rules. These are minimum delays;
+enrollment, provider latency and
+request budgets can make exchanges less frequent.
+
 The dashboard also offers [area activity controls](PW-NPC-IMPROVEMENTS.md#village-life),
 including quiet pacing, conversation caps and optional setup for converted NPCs.
 With the updated bridge, opted-in areas enroll nearby converted residents without
-requiring a player conversation first. Recruited NPCs stay with their party and
+requiring a player conversation first. Lively enrollment uses stationary chatter
+and consumes no saved home locations. Other activity levels capture a home when
+available, falling back to stationary chatter if the 100-location limit is reached. Recruited NPCs stay with their party and
 can exchange occasional stationary remarks under the same area limits; village
 wandering never replaces their party orders.
 
@@ -12,7 +32,9 @@ an economy, inventory, combat, or occupation schedules.
 
 1. In Controlled Actions, select an NPC and enable controlled actions.
 2. Choose a saved **Home location**. Use the existing DM location capture controls
-   to record one if needed. The home stays fixed across server restarts.
+   to record one if needed. The home stays fixed across server restarts. For
+   stationary chatter, leave Home blank, enable Nearby talk/receive permissions,
+   and enable imported routines for the area instead.
 3. Enable **Village Life**, choose a 2–12 metre radius, and select an activity level.
 4. Save permissions and leave the NPC in AUTO.
 

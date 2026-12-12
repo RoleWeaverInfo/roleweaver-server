@@ -20,6 +20,13 @@ INTERVALS = {
 }
 
 AREA_DEFAULT = dict(activity="inherit", max_conversations=6, enable_imported=False)
+AMBIENT_HOURLY_LIMIT = 300
+AREA_HOURLY_LIMIT = 150
+LIVELY_GAP = 18
+LIVELY_PAIR_COOLDOWN = 60
+AMBIENT_START_GAP = 4
+AMBIENT_SPEAKER_GAP = 60
+AMBIENT_PARTICIPANT_GAP = 30
 
 
 def area_controls(value):
@@ -34,11 +41,11 @@ def area_controls(value):
             or set(p) != set(AREA_DEFAULT)
             or p["activity"] not in ("inherit", "off", "quiet", "normal", "lively")
             or type(p["max_conversations"]) is not int
-            or not 0 <= p["max_conversations"] <= 30
+            or not 0 <= p["max_conversations"] <= AREA_HOURLY_LIMIT
             or type(p["enable_imported"]) is not bool
         ):
             raise ValueError(
-                "Choose an area, activity and hourly conversation cap (0–30)"
+                "Choose an area, activity and hourly conversation cap (0–150)"
             )
         clean[area] = dict(p)
     return clean
@@ -110,49 +117,184 @@ class VillageService:
         )
         self.persist_actions()
 
-    def party_social_tick(self, npc, event, area, control):
-        """Short stationary exchanges; never replace a party member's orders."""
+    def ambient_audience(self, pair):
+        """Fresh engine counts cover actual hearing range, not area occupancy."""
+        now = time.monotonic()
+        return bool(pair) and all(
+            self.states.get(n, {}).get("nearby_players", 0) > 0
+            and now - self.states.get(n, {}).get("seen", 0) < 3
+            for n in pair
+        )
+
+    def ambient_initiator_available(self, npc, event, control):
+        """Shared eligibility for both the current heartbeat and speaker election."""
         p = self.action_config["npcs"].get(npc, {})
-        if (
+        party = bool(event.get("player_companion"))
+        lively = control["activity"] == "lively"
+        return not (
             not control["enable_imported"]
             or control["activity"] not in INTERVALS
+            or (
+                not party
+                and (
+                    not p.get("village", {}).get("enabled")
+                    or (not lively and p.get("home"))
+                )
+            )
             or not p.get("enabled")
             or not p.get("nearby", {}).get("talk")
             or not p.get("village", DEFAULT).get("visits")
-            or not event.get("nearby_players")
-        ):
-            return
+            or not self.ambient_audience([npc])
+            or event.get("mode") != "auto"
+            or event.get("checkins_protocol") != 1
+            or (event.get("import_profile") and not self.module_imports.allows(npc))
+            or any(
+                event.get(k)
+                for k in ("dead", "combat", "possessed", "conversation_active")
+            )
+            or npc in self.busy
+            or self.village_runtime.get(npc, {}).get("halted")
+            or self.encounter_for(npc)
+            or p.get("patrol", {}).get("enabled")
+            or self.action_jobs.get(npc, {}).get("status") in ACTIVE
+        )
+
+    def record_ambient_exchange(self, npc, peer):
         now = time.monotonic()
-        r = self.village_runtime.setdefault(npc, {})
-        if r.get("session") != event.get("session"):
-            r.clear()
-            r.update(session=event.get("session"), next=now + random.uniform(20, 40))
-        r["status"] = "Following party orders; occasional nearby conversation enabled"
-        if now < r["next"]:
-            return
-        r["next"] = now + 30
-        if not self.village_visit_available(area, control, now):
-            return
-        for peer in event.get("nearby_npcs", [])[:24]:
-            if not self.can_visit(npc, peer):
+        # Keep history separate from bindings/area timers so travelling and slot
+        # rotation cannot immediately give the same companion another turn.
+        self.ambient_history = [
+            row for row in self.ambient_history if now - row[0] < 3600
+        ][-(AMBIENT_HOURLY_LIMIT - 1) :]
+        self.ambient_history.append((now, npc, peer))
+
+    def ambient_turns(self, now):
+        starts, participation, pairs = {}, {}, {}
+        for when, speaker, listener in self.ambient_history:
+            if now - when >= 3600:
                 continue
+            starts[speaker] = when
+            participation[speaker] = participation[listener] = when
+            pairs[frozenset((speaker, listener))] = when
+        return starts, participation, pairs
+
+    def ambient_partners(self, npc, event, control, now, turns):
+        from . import party_banter
+
+        starts, participation, pairs = turns
+        lively = control["activity"] == "lively"
+        gap = AMBIENT_SPEAKER_GAP if lively else 300
+        if (
+            now - starts.get(npc, float("-inf")) < gap
+            or now - participation.get(npc, float("-inf")) < AMBIENT_PARTICIPANT_GAP
+        ):
+            return []
+        cooldown = LIVELY_PAIR_COOLDOWN if lively else self.visit_cooldown(npc)
+        peers = []
+        for peer in event.get("nearby_npcs", [])[:24]:
+            state = self.states.get(peer, {})
+            if (
+                npc not in state.get("nearby_npcs", [])
+                or state.get("checkins_protocol") != 1
+                or not self.can_visit(npc, peer, cooldown=cooldown)
+                or not self.ambient_audience([peer])
+                or now - participation.get(peer, float("-inf"))
+                < AMBIENT_PARTICIPANT_GAP
+                or now - pairs.get(frozenset((npc, peer)), float("-inf")) < cooldown
+                or (
+                    event.get("player_companion")
+                    and state.get("player_companion")
+                    and not party_banter.shared_owner(self.states.get(npc, {}), state)
+                )
+            ):
+                continue
+            peers.append(peer)
+        # Random ties avoid fixed native slot/list order. Quiet partners win.
+        random.shuffle(peers)
+        peers.sort(key=lambda peer: participation.get(peer, float("-inf")))
+        return peers
+
+    def party_social_tick(self, npc, event, area, control):
+        """Stationary ambience with fair turns across eligible local speakers."""
+        party = bool(event.get("player_companion"))
+        lively = control["activity"] == "lively"
+        if not self.ambient_initiator_available(npc, event, control):
+            self.ambient_runtime.pop(npc, None)
+            return False
+        now = time.monotonic()
+        r = self.ambient_runtime.setdefault(npc, {})
+        stamp = (event.get("session"), area, event.get("area_tag"))
+        if r.get("stamp") != stamp:
+            r.clear()
+            first = now + random.uniform(*(2, 3) if lively else (20, 40))
+            r.update(stamp=stamp, next=first, ready=first, priority=random.random())
+        r["status"] = "Listening for a brief nearby conversation"
+        if now < r["next"]:
+            return True
+        r["next"] = now + (1 if lively else 30)
+        if not self.village_visit_available(area, control, now):
+            r["status"] = "Waiting for the shared conversation cooldown or budget"
+            return True
+        cooldown = LIVELY_PAIR_COOLDOWN if lively else self.visit_cooldown(npc)
+        turns = self.ambient_turns(now)
+        peers = self.ambient_partners(npc, event, control, now, turns)
+        if not peers:
+            r["status"] = "Waiting for a rested speaker and an available nearby partner"
+            return True
+        starts, participation, _ = turns
+
+        def rank(candidate):
+            return (
+                starts.get(candidate, float("-inf")),
+                participation.get(candidate, float("-inf")),
+                self.ambient_runtime.get(candidate, {}).get("priority", 0),
+            )
+
+        # Compare only fresh connected NPCs in this area/session (at most the
+        # world's 32 slots), never the saved profile catalogue. Retry timers must
+        # not exclude quiet candidates just because their heartbeat arrived first.
+        for other, state in self.states.items():
+            runtime = self.ambient_runtime.get(other, {})
+            if (
+                other == npc
+                or not runtime
+                or runtime.get("ready", float("inf")) > now
+                or runtime.get("stamp") != stamp
+                or (
+                    state.get("session"),
+                    state.get("area_resref"),
+                    state.get("area_tag"),
+                )
+                != stamp
+                or not self.ambient_initiator_available(other, state, control)
+                or rank(other) >= rank(npc)
+            ):
+                continue
+            if self.ambient_partners(other, state, control, now, turns):
+                r["status"] = "Giving another nearby NPC a turn to start a conversation"
+                return True
+        for peer in peers:
             self.start_checkin(
                 npc,
                 "party",
                 dict(
                     checkins={"party": peer},
                     social=True,
-                    checkin_cooldown=300,
-                    party=bool(self.states.get(peer, {}).get("player_companion")),
+                    ambient=True,
+                    checkin_cooldown=cooldown,
+                    party=party
+                    and bool(self.states.get(peer, {}).get("player_companion")),
                 ),
             )
             if self.checkin:
                 self.village_visit_times.append((now, area))
                 r.update(
-                    next=now + 300,
+                    next=now + (LIVELY_GAP if lively else 300),
                     status="Brief conversation with a nearby companion or resident",
                 )
-                return
+                return True
+        r["status"] = "Waiting for an idle partner close enough for players to hear"
+        return True
 
     def save_village_area(self, area, value):
         if not isinstance(area, str):
@@ -166,6 +308,7 @@ class VillageService:
             for npc, state in self.states.items():
                 if state.get("area_resref") == area:
                     self.village_runtime.pop(npc, None)
+                    self.ambient_runtime.pop(npc, None)
                     if value["activity"] == "off" and self.action_jobs.get(npc, {}).get(
                         "village"
                     ):
@@ -181,24 +324,32 @@ class VillageService:
             or not event.get("import_profile")
             or event.get("player_companion")
             or not self.module_imports.allows(npc)
-            or len(self.action_config["destinations"]) >= 100
         ):
             return
         from . import actions
 
-        home = "vh_" + hashlib.sha256(npc.encode()).hexdigest()[:16]
-        point = dict(
-            id=home,
-            name="Village home: " + self.store.get(npc)["name"][:60],
-            world=self.config["world_id"],
-            area=event.get("area_resref"),
-            area_tag=event.get("area_tag"),
-            x=event.get("x"),
-            y=event.get("y"),
-            z=event.get("z", 0.0),
-            facing=0.0,
-        )
-        point = actions.destination(point)
+        home = ""
+        # Stationary chatter does not need a navigation destination. Keep saved
+        # home limits for movement, without excluding residents once it is full.
+        if (
+            area["activity"] != "lively"
+            and len(self.action_config["destinations"]) < 100
+        ):
+            home = "vh_" + hashlib.sha256(npc.encode()).hexdigest()[:16]
+            point = actions.destination(
+                dict(
+                    id=home,
+                    name="Village home: " + self.store.get(npc)["name"][:60],
+                    world=self.config["world_id"],
+                    area=event.get("area_resref"),
+                    area_tag=event.get("area_tag"),
+                    x=event.get("x"),
+                    y=event.get("y"),
+                    z=event.get("z", 0.0),
+                    facing=0.0,
+                )
+            )
+            self.action_config["destinations"][home] = point
         p = copy.deepcopy(actions.DEFAULT_POLICY)
         p.update(
             enabled=True,
@@ -213,7 +364,6 @@ class VillageService:
                 seat_tags=[],
             ),
         )
-        self.action_config["destinations"][home] = point
         self.action_config["npcs"][npc] = actions.policy(
             p, self.action_config["destinations"]
         )
@@ -226,10 +376,18 @@ class VillageService:
             if now - t < 3600
         ]
         rows = [t for t, a in self.village_visit_times if a == area]
-        gap = {"quiet": 300, "normal": 180, "lively": 90}.get(control["activity"], 300)
+        gap = {"quiet": 300, "normal": 180, "lively": LIVELY_GAP}.get(
+            control["activity"], 300
+        )
         return (
             not self.checkin
-            and len(self.village_visit_times) < 20
+            and not self.checkin_working
+            and len(self.village_visit_times) < AMBIENT_HOURLY_LIMIT
+            and (
+                not self.village_visit_times
+                or now - max(t for t, _ in self.village_visit_times)
+                >= AMBIENT_START_GAP
+            )
             and len(rows) < control["max_conversations"]
             and (not rows or now - max(rows) >= gap)
             and not any(
@@ -248,11 +406,16 @@ class VillageService:
             self.party_social_tick(npc, event, area, control)
             return
         self.village_prepare_imported(npc, event, control)
+        if self.party_social_tick(npc, event, area, control):
+            return
         p = self.action_config["npcs"].get(npc, {})
         v = p.get("village", DEFAULT)
         if control["activity"] in INTERVALS:
             v = dict(v, activity=control["activity"])
         if not v["enabled"]:
+            return
+        if not p.get("home"):
+            # Social-only imports never enter the movement routine.
             return
         now = time.monotonic()
         r = self.village_runtime.setdefault(npc, {})

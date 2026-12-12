@@ -221,9 +221,13 @@ class VillageAreaTests(unittest.TestCase):
         self.app.village_visit_times = [(now - 900, "inn"), (now - 400, "inn")]
         self.assertFalse(self.app.village_visit_available("inn", p, now))
         self.assertTrue(self.app.village_visit_available("market", p, now))
-        self.app.village_visit_times = [(now - 400, "other")] * 20
+        self.app.village_visit_times = [
+            (now - 400, "other")
+        ] * village.AMBIENT_HOURLY_LIMIT
         self.assertFalse(self.app.village_visit_available("market", p, now))
-        self.app.village_visit_times = [(now - 3601, "other")] * 20
+        self.app.village_visit_times = [
+            (now - 3601, "other")
+        ] * village.AMBIENT_HOURLY_LIMIT
         self.assertTrue(self.app.village_visit_available("market", p, now))
 
     def test_recruited_companion_does_not_wander(self):

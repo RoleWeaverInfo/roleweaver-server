@@ -121,6 +121,29 @@ class CheckinService:
     def checkin_valid(self, item):
         if time.monotonic() > item["deadline"] or self.restoring:
             return False
+        if item.get("ambient"):
+            if not self.ambient_audience(item["pair"]):
+                return False
+            for npc in item["pair"]:
+                area = self.states.get(npc, {}).get("area_resref", "")
+                control = self.action_config.get("village_areas", {}).get(area, {})
+                permissions = self.action_config["npcs"].get(npc, {})
+                if (
+                    control.get("activity") == "off"
+                    or (
+                        npc == item["pair"][0]
+                        and (
+                            not permissions.get("enabled")
+                            or not permissions.get("nearby", {}).get("talk")
+                            or not permissions.get("village", {}).get("visits", True)
+                        )
+                    )
+                    or (
+                        npc == item["pair"][1]
+                        and not permissions.get("nearby", {}).get("receive")
+                    )
+                ):
+                    return False
         scene_exchange = bool(item.get("scene"))
         if scene_exchange and not self.scene_exchange_valid(item):
             return False
@@ -219,6 +242,7 @@ class CheckinService:
             pair=[npc, target],
             turn=0,
             social=bool(duty.get("social")),
+            ambient=bool(duty.get("ambient")),
             topic=duty.get("topic", ""),
             purpose=duty.get(
                 "purpose", "A brief friendly check-in; do not invent trouble."
@@ -256,6 +280,8 @@ class CheckinService:
         self.checkin_last[key] = now
         self.set_setting("checkin_last", self.checkin_last)
         self.checkin = item
+        if item["ambient"]:
+            self.record_ambient_exchange(npc, target)
         self.protect_slot_work()
         if item.get("party"):
             item["context_deadline"] = time.monotonic() + 12
@@ -395,6 +421,9 @@ class CheckinService:
                 != "allow"
             ):
                 raise ValueError("Check-in input withheld")
+            with self.lock:
+                if self.checkin is not item or not self.checkin_valid(item):
+                    return
             with provider.observe_requests(
                 self.usage.recorder(speaker, "npc_checkin", config)
             ):
@@ -402,6 +431,9 @@ class CheckinService:
                     config, profile, memories, guardrails.clean_history(history)
                 )
             text = provider.game_speech(safeguards.scrub(text, policy)[0])
+            with self.lock:
+                if self.checkin is not item or not self.checkin_valid(item):
+                    return
             if (
                 not text.strip()
                 or self.validation.check(text, "output", profile)

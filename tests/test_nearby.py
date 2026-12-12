@@ -181,7 +181,8 @@ class NearbyTests(unittest.TestCase):
         control = dict(village.AREA_DEFAULT, activity="quiet", enable_imported=True)
         self.app.action_config["village_areas"] = {"inn": control}
         self.state.update(player_companion=1, nearby_players=1, area_resref="inn")
-        self.app.village_runtime["mira"] = dict(session="game", next=0)
+        self.app.states["guard"].update(nearby_players=1, area_resref="inn")
+        self.app.ambient_runtime["mira"] = dict(stamp=("game", "inn", None), next=0)
         with patch.object(self.app.pool, "submit") as submit:
             self.app.village_tick("mira", self.state)
         self.assertEqual(submit.call_count, 1)
@@ -190,13 +191,13 @@ class NearbyTests(unittest.TestCase):
         self.assertEqual(len(self.app.village_visit_times), 1)
         self.app.cancel_checkin("mira")
         self.app.checkin_working = 0
-        self.app.village_runtime["mira"]["next"] = 0
+        self.app.ambient_runtime["mira"]["next"] = 0
         with patch.object(self.app.pool, "submit") as submit:
             self.app.village_tick("mira", self.state)
         submit.assert_not_called()
         self.app.village_visit_times = []
         self.app.checkin_last.clear()
-        self.app.village_runtime["mira"]["next"] = 0
+        self.app.ambient_runtime["mira"]["next"] = 0
         self.state["conversation_active"] = 1
         with patch.object(self.app.pool, "submit") as submit:
             self.app.village_tick("mira", self.state)

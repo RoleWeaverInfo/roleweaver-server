@@ -16,6 +16,11 @@ summons use the separate companion channel. Recruited world NPCs use normal slot
 | Conversation wait | 20 seconds | Maximum wait for a protected slot to become available. |
 | Background enrolment | On | Works only in Village Life areas explicitly enabled for imported NPCs. Turning this off does not disable direct conversations. |
 
+Background activation follows **Conversation settings → Hearing range**, up to
+20 metres, with the existing visibility checks. The per-area cap still limits how
+many residents can be active. Increasing that cap can require a longer rotation
+interval so residents have time to join and speak before yielding their slots.
+
 Save applies to the running game after bridge confirmation. The page distinguishes
 applied, pending, offline and bridge-update-required states. Settings persist and
 are included in portable backups. Unsaved edits survive status refreshes.

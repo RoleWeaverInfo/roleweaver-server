@@ -19,6 +19,8 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
         self.inventory_sent = {}
         self.patrol_runtime = {}
         self.village_runtime = {}
+        self.ambient_runtime = {}
+        self.ambient_history = []
         self.checkin = None
         self.checkin_working = 0
         self.checkin_last = self.setting("checkin_last", {})
@@ -62,6 +64,7 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
                 notice=self.action_notice,
                 patrols=self.patrol_runtime,
                 village=self.village_runtime,
+                ambient=self.ambient_runtime,
                 checkin_notice=self.checkin_notice,
                 gestures=list(actions.GESTURES),
                 inventories={n: inventory.snapshot(s) for n, s in self.states.items()},
@@ -382,7 +385,7 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
         v = self.action_config["npcs"].get(npc, {}).get("village", {})
         return 20 if v.get("enabled") and v.get("activity") == "testing" else 300
 
-    def can_visit(self, npc, peer):
+    def can_visit(self, npc, peer, cooldown=None):
         state = self.states.get(peer, {})
         permission = self.action_config["npcs"].get(peer, {})
         return bool(
@@ -402,7 +405,7 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
             and self.action_jobs.get(peer, {}).get("status")
             not in ("pending", "running", "waiting for player")
             and time.time() - self.checkin_last.get(npc + ":" + peer, 0)
-            >= self.visit_cooldown(npc)
+            >= (self.visit_cooldown(npc) if cooldown is None else cooldown)
         )
 
     def nearby_choices(self, npc):
@@ -440,6 +443,7 @@ class ActionService(InteractionService, VillageService, PatrolService, MerchantA
                 checkins={"visit": peer},
                 checkin_cooldown=self.visit_cooldown(npc),
                 social=bool(job.get("village")),
+                ambient=bool(job.get("village")),
                 topic=job.get("visit_topic", ""),
             ),
         )
