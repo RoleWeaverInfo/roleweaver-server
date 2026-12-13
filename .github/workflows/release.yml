@@ -29,16 +29,20 @@ jobs:
           assert actual == expected, f'tag {actual} does not match {expected}'"
       - run: python -m black --check roleweaver tools tests demo
       - run: python -m unittest discover -s tests
-      - name: Build Linux Server Add-on
-        run: python tools/package_release.py --kind addon --output-dir dist
-      - name: Verify Linux Server Add-on
-        run: python tools/verify_release.py --addon dist/RoleWeaver-Server-Addon-*.tar.gz
+      - name: Build Linux Server Add-on and editable demo
+        run: python tools/package_release.py --kind all --output-dir dist
+      - name: Verify Linux packages and matching editable example
+        run: >-
+          python tools/verify_release.py --addon dist/RoleWeaver-Server-Addon-*.tar.gz
+          --demo dist/RoleWeaver-Demo-*.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: linux-addon
           path: |
             dist/RoleWeaver-Server-Addon-*.tar.gz
             dist/RoleWeaver-Server-Addon-*.tar.gz.sha256
+            dist/RoleWeaver-Demo-*.tar.gz
+            dist/RoleWeaver-Demo-*.tar.gz.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -94,6 +98,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          test "$(find release-assets -type f | wc -l)" -eq 6
+          (cd release-assets && sha256sum -c *.sha256)
           if state=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft 2>/dev/null); then
             test "$state" = true || { echo "Refusing to replace a published release." >&2; exit 1; }
             gh release upload "$RELEASE_TAG" release-assets/* --clobber

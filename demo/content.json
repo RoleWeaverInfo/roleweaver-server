@@ -585,10 +585,17 @@
         "nearby": {
           "approach": false,
           "doors": false,
-          "talk": false,
+          "talk": true,
           "receive": true,
-          "radius": 8,
+          "radius": 10,
           "seat_tags": []
+        },
+        "village": {
+          "enabled": true,
+          "radius": 3,
+          "activity": "normal",
+          "greetings": false,
+          "visits": true
         }
       },
       "rq_guard": {
@@ -676,10 +683,17 @@
         "nearby": {
           "approach": false,
           "doors": false,
-          "talk": false,
+          "talk": true,
           "receive": true,
-          "radius": 8,
+          "radius": 10,
           "seat_tags": []
+        },
+        "village": {
+          "enabled": true,
+          "radius": 3,
+          "activity": "normal",
+          "greetings": false,
+          "visits": true
         }
       },
       "rq_cleric": {
@@ -1002,6 +1016,13 @@
           "retreat_hp": 25,
           "conditions": ""
         }
+      }
+    },
+    "village_areas": {
+      "throne_room": {
+        "activity": "lively",
+        "max_conversations": 6,
+        "enable_imported": true
       }
     }
   },

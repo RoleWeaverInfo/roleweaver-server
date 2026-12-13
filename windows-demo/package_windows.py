@@ -67,7 +67,7 @@ def main():
     # Include launcher sources so this executable can be inspected and rebuilt.
     shutil.copytree(SOURCE / "launcher", destination / "launcher-source")
     manifest = dict(
-        version="1.0.0",
+        version="1.1.0",
         source_revision=args.source_revision,
         emulation="QEMU TCG",
         default_dashboard_password="roleweaver",

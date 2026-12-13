@@ -5,7 +5,7 @@ server. Your module, HAKs, plugins and launcher stay in their current folders.
 The Demo is a separate package.
 
 Windows administrators may use the separate **Role Weaver Remote Installer**.
-Select this Server Add-on `.tar.gz` in that application; it uploads the archive,
+Extract the full ZIP. The installer detects its bundled Linux archive, uploads it,
 opens the SSH tunnel and launches the same guided Linux setup automatically. See
 `windows-installer/README.txt` in the source repository for its requirements.
 
@@ -135,3 +135,24 @@ memories. Database restoration remains in **Database & Recovery**.
 
 [Setup commands, migration and troubleshooting](docs/GUIDED_SETUP.md) ·
 [Custom-world integration](addon/INTEGRATION.md) · [Aurora details](addon/AURORA.md)
+
+## Convert an existing persistent world
+
+Once the service and bridge are installed, open **Module Conversion** in the
+dashboard. Start with a staging copy of your module and supply matching NWScript
+sources if available. Review the selected residents and exclusions, keep **Both**
+for quest givers, then apply the profiles and export the copy. Only a compiled
+conversion can be played. Test native choices, store access and quest rewards
+before deploying it. Read [Module Conversion](docs/MODULE-CONVERSION.md) for
+compiler settings, review bundles and custom integrations.
+
+The [NPC Capacity](docs/NPC-CAPACITY.md) page controls how the 32 active slots
+are shared. Filter **NPCs** by area or search for a specific profile. Enable
+[Village Life](docs/VILLAGE_LIFE.md) in selected areas and set an hourly cap.
+
+For DM-created characters, enable the desired spawn permissions in both the
+service settings and the module load hook. Log in as DM, release possession,
+select your profile and connected DM, and choose **Temporary** or **Persistent**
+before **Spawn at DM**. Select **Resume AI** when the new creature is ready.
+Persistent placements can return after a module restart. World-managed NPCs
+remain under the world's own spawning rules.

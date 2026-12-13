@@ -70,8 +70,10 @@ To choose a private DM password instead, edit `dm_password` in
 
 ## 5. Configure AI and play
 
-In **LLM Settings**, select your provider/model, enter a key or local endpoint,
-test and save. Until configured, responses use offline mode.
+Open [LLM Settings](docs/LLM_SETTINGS.md). Choose OpenAI, Google Gemini,
+Anthropic Claude or local LM Studio, enter your key or endpoint, test and save.
+Until configured, responses use offline mode. Provider charges can apply to
+player conversations, ambient exchanges and translations.
 Companion AI is enabled by default in new demos. Summon a familiar normally, then
 address it by name in Talk. Use `/rw companion settings` for controls. Administrators can manage the
 service in the dashboard's **Companions** panel.
@@ -83,6 +85,11 @@ the configured provider, then cached for reuse. Existing demos keep their saved
 setting, which can be changed in the dashboard's **Translations** panel.
 
 Talk to the **Royal Guide** at the entrance for a walkthrough.
+In a fresh demo, stand near the Tavern Owner and Master Aldren Vale in Crown
+Hall. When free, they can start short conversations with nearby residents.
+Under **Controlled Actions → Village Life by area**, choose **throne_room** to
+change the six-attempt hourly cap or set the activity to **Off**.
+
 Ask **Captain Beran** about the investigation. Meet the Tavern Owner, Merchant,
 wizard, cleric and Holt. Doors lead to the forest robbery and cave hostage scenes.
 Use Talk To/Speak or address an NPC by name, then continue nearby Talk.
@@ -96,6 +103,20 @@ Use Talk To/Speak or address an NPC by name, then continue nearby Talk.
 New instances start with authored content, empty memories and an empty translation
 cache. Later conversations and translations persist between starts. Retain/back up
 `.demo/rw_demo/` to keep custom changes; never include that private folder in a download.
+
+## Updating an older demo
+
+Stop the demo and back up its entire instance folder, custom content and source
+module. To try the new Crown Hall settings, create a fresh instance in the new
+package. Keep your existing instance separate until you have tested the update.
+
+To retain a customized instance, copy its saved instance folder into the new
+package's `.demo/` directory while stopped. Check that the module, content,
+native and compiler paths in its settings.json still point to your intended
+files. After preparing the new package's Python environment, run
+`.venv/bin/python demo/demo.py rebuild --instance YOUR_NAME`.
+Rebuilding preserves existing profiles and memories. Use `apply-content` only
+when you intend to reimport authored profiles and settings.
 
 For missing files, use [dependency checks](demo/DEPENDENCIES.md).
 If Guardrails is unavailable, use the package's `.venv/bin/python`; repair it with

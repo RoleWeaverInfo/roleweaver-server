@@ -9,6 +9,18 @@ It does not become a single-player Studio adventure. Existing areas, creatures,
 encounters, journals, quest scripts, campaign databases and server systems remain
 owned by the world.
 
+## Before you start
+
+Use a separate test instance with the matching [Server Add-on and bridge](../START_ADDON.md).
+Back up your module, server data and scripts. If this is your first conversion,
+try the [Briarford Watch test project](PW-CONVERSION-TEST-WORLD.md) first. The
+editable demo already has Role Weaver hooks.
+
+After conversion, check [NPC Capacity](NPC-CAPACITY.md) while moving between
+areas. A saved character can have a profile without using an active slot.
+[Village Life](VILLAGE_LIFE.md) can activate nearby residents for ambient
+exchanges in selected areas. Give quest givers their native choices in Both mode.
+
 ## Import and review
 
 1. Open **Module Conversion** in the Addon dashboard. Upload an extracted `.mod`
@@ -72,9 +84,10 @@ Choose an import-wide default and individual character overrides:
 | AI conversations | Talk To selects freeform AI without opening the native dialogue. Available only when analysis finds no conditional greetings/branches, quest/actions, alternate speakers, end/abort scripts, unresolved text or custom OnConversation handler. |
 
 The converter refuses AI-only where bypassing dialogue could remove gameplay.
-Use Both or Original for those characters. A native quest cannot be handed in
-through freeform text in this milestone: use its original choices. Quest adapters
-and editable mission takeover are later work.
+Use Both or Original for those characters. Complete native quests through their
+original choices. A world-specific quest adapter can supply the player's reached
+objectives to AI characters. The general importer leaves progress and rewards
+under the world's own scripts.
 
 Select **Apply profiles and modes to service** after saving. Mode/profile changes
 invalidate old AI replies without erasing memories or quest progress. The game

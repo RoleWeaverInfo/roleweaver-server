@@ -37,6 +37,41 @@ class DemoTests(unittest.TestCase):
             STOCK,
         )
 
+    def test_hall_conversation_example_and_dm_opt_out(self):
+        from roleweaver.store import Store
+
+        value = demo.content(ROOT / "demo/content.json")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "roleweaver.sqlite3"
+            for expected in ("lively", "off"):
+                demo.seed_database(path, value)
+                store = Store(path)
+                try:
+                    row = store.db.execute(
+                        "SELECT value FROM backup_settings WHERE key='controlled_actions'"
+                    ).fetchone()
+                    config = json.loads(row[0])
+                    hall = config["village_areas"]["throne_room"]
+                    self.assertEqual(hall["activity"], expected)
+                    self.assertTrue(hall["enable_imported"])
+                    self.assertEqual(hall["max_conversations"], 6)
+                    speakers = set()
+                    for npc, policy in config["npcs"].items():
+                        if policy.get("village", {}).get("enabled"):
+                            speakers.add(npc)
+                            self.assertTrue(policy["village"]["visits"])
+                            self.assertTrue(policy["nearby"]["talk"])
+                            self.assertTrue(policy["nearby"]["receive"])
+                    self.assertEqual(speakers, {"tavern_owner", "rq_wizard"})
+                    hall["activity"] = "off"
+                    with store.db:
+                        store.db.execute(
+                            "UPDATE backup_settings SET value=? WHERE key='controlled_actions'",
+                            (json.dumps(config),),
+                        )
+                finally:
+                    store.db.close()
+
     def test_captain_patrol_and_checkins_survive_fresh_start_and_reopen(self):
         from roleweaver.recovery_runtime import RecoveryRuntime
 

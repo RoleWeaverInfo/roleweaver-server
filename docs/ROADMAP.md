@@ -1,10 +1,10 @@
-# After version 1.0
+# After version 1.1
 
 ## Release maintenance
 
-Version 1.0 provides two downloads: the editable demonstration and the service
-for existing NWN/NWNX servers. Both include source, documentation and checksums.
-New demos start with authored content and empty player/translation databases.
+Version 1.1 coordinates the Linux Add-on, Windows Remote Installer and editable
+Linux demo. Keep conversion compatible with native dialogue and quest scripting.
+Extend support for custom stores and journal adapters as owners provide test cases.
 
 Prioritize installation reliability, compatibility with modified worlds, recovery,
 bounded LLM usage and clear troubleshooting. Use server-owner feedback and the

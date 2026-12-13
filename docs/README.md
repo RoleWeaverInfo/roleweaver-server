@@ -1,6 +1,6 @@
 # Documentation
 
-- [NPC capacity and slot management](NPC-CAPACITY.md)
+[New in 1.1.0](releases/1.1.0.md) · [Convert a persistent world](MODULE-CONVERSION.md) · [Player and DM commands](COMMANDS.md)
 
 ## Install and run
 
@@ -13,8 +13,9 @@
 
 ## Features
 
-- [Persistent-world module conversion](MODULE-CONVERSION.md): import/review, profiles, conversation modes, memory and installation of a separate copy.
-
+- [NPCs and companions in converted worlds](PW-NPC-IMPROVEMENTS.md)
+- [NPC capacity and slot management](NPC-CAPACITY.md)
+- [Briarford Watch conversion test project](PW-CONVERSION-TEST-WORLD.md)
 - [Providers/models](LLM_SETTINGS.md), [security/limits](SECURITY_AND_LIMITS.md)
 - [Companions and familiar templates](COMPANIONS.md)
 - [Conversations](CONVERSATIONS.md), [multiplayer targeting](MULTI_NPC.md), [hearing controls](CONVERSATION_CONTROLS.md)
@@ -36,8 +37,8 @@
 
 ## Release and development reference
 
-- [Release notes](releases/1.0.1.md), [review record](releases/1.0.1-review.md)
-- [Version 1.0.0 notes](releases/1.0.0.md)
+- [Release notes](releases/1.1.0.md), [review record](releases/1.1.0-review.md)
+- [Version 1.0.1 notes](releases/1.0.1.md) · [Version 1.0.0 notes](releases/1.0.0.md)
 - [Packaging](DISTRIBUTIONS.md), [checklist](RELEASE_CHECKLIST.md), [roadmap](ROADMAP.md)
 - [Developer setup](DEVELOPMENT.md), [architecture](ARCHITECTURE.md), [contributing](../CONTRIBUTING.md)
 - [Bridge protocol](GAME_BRIDGE.md), [tests](TESTING.md)

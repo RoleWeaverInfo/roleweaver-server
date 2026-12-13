@@ -14,6 +14,8 @@ Talk To/Speak to establish the conversation. Wait for each reply before sending 
 
 | Test | What to do | Expected result |
 | --- | --- | --- |
+| Nearby chatter | Stand within earshot of the Tavern Owner and Master Aldren Vale in Crown Hall while they are idle | An eligible speaker can greet a nearby resident, exchange a reply and sometimes add a short third line |
+| Area controls | Select throne_room under Village Life by area, set activity to Off and save, then restore Lively | New ambient exchanges stop while off. Player conversations remain available |
 | Basic conversation | Ask the Tavern Owner about life in Crownbridge | A short in-character response |
 | Natural follow-up | Ask “How long have you worked here?” without repeating his name | Conversation stays with the Tavern Owner; unsupported history is not invented as canon |
 | Player name privacy | Before introducing yourself, ask “What is my name?” | NPC does not obtain the character name from a nameplate |
@@ -80,3 +82,19 @@ Item exchange is also available, but an item gift does not automatically pay
 the ransom. To try combat, refuse the demand, wait for the explicit warning and
 five-second grace, then repeat the refusal or threaten to fight while remaining
 nearby. Silence, ordinary questions, and walking away do not trigger combat.
+
+## Try the 1.1 features
+
+- In **NPCs**, filter by Crown Hall or search for a name. Look at **NPC Capacity**
+  to compare the active slots with the list of saved profiles.
+- Summon a familiar. Address it by name in Talk and ask it to speak to a nearby
+  resident. Use **/rw companion settings** to change its preferences.
+- Ask the Merchant about available goods and request the shop. Compare the answer
+  with the stock window. Use the normal trade controls.
+- As DM, create a spare profile. Choose **Persistent** before **Spawn at DM**,
+  then select **Resume AI**. Restart the demo and check the placement. Try
+  **Temporary** with a different profile and confirm it disappears on restart.
+
+The demo already has Role Weaver integration. To practice converting a plain
+persistent world, use a separate [Briarford Watch build](../docs/PW-CONVERSION-TEST-WORLD.md)
+and the [conversion guide](../docs/MODULE-CONVERSION.md).

@@ -16,9 +16,8 @@ disk. Build a new disposable VM from the verified Ubuntu image and clean archive
 - Its matching kernel from the same release's `unpacked/` directory,
   `ubuntu-24.04-minimal-cloudimg-amd64-vmlinuz-generic`, SHA256
   `bae162f72d687f8f87909f1dfedea1dfe16adefe40da51f649d9a9b6d498342b`.
-- RoleWeaver-Demo-1.0.0.tar.gz, built from the current shared source as below.
-  The originally published v1.0.0 archive predates the payment-state bridge fix
-  and the enabled demo translation/companion defaults.
+- RoleWeaver-Demo-1.1.0.tar.gz, built from the current shared source as below.
+  Verify it against its matching SHA-256 sidecar before staging it.
 - A clean native dependency archive, as described below.
 - Python with `pycdlib` to create the first-boot configuration ISO. Python is
   needed by the builder, not by the Windows player using a prepared image.
@@ -30,7 +29,7 @@ the VM. From the repository root:
 python tools/package_release.py --kind all --output-dir dist/qemu-input
 ```
 
-Use `dist/qemu-input/RoleWeaver-Demo-1.0.0.tar.gz` as the guest's input archive,
+Use `dist/qemu-input/RoleWeaver-Demo-1.1.0.tar.gz` as the guest's input archive,
 and retain its `.sha256` file with the build record. The matching server add-on
 archive contains the same application and bridge code. Shared behavior fixes
 belong in those sources, not in guest-only provisioning patches. This command

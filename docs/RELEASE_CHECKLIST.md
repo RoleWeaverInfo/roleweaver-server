@@ -1,7 +1,7 @@
 # Release checklist
 
-Release: **1.0.1**, application and Server Add-on distribution. This is a normal patch release.
-Use the [review record](releases/1.0.1-review.md) for dated verification evidence.
+**1.1.0** covers the Linux Add-on, Windows Remote Installer and Linux Demo.
+Use the [review record](releases/1.1.0-review.md) for dated verification evidence.
 
 ## Package preparation completed
 
@@ -12,7 +12,7 @@ Use the [review record](releases/1.0.1-review.md) for dated verification evidenc
   translations, credentials, private settings, native saves, logs and backups.
 - [x] Include companions/templates, current bridge sources, dashboard login,
   translation adapter source, recovery and support guides.
-- [x] Remove obsolete guides and update current documentation for version 1.0.
+- [x] Refresh conversion, setup, upgrade and demo walkthroughs for 1.1.0.
 - [x] Reproducible archives, manifests, aligned versions and checksum sidecars.
 - [x] Archive checks for clean seed, links, hashes, scripts and setup entry points.
 - [x] NWScript compilation from extracted packages with installed dependencies.
@@ -21,7 +21,7 @@ Use the [review record](releases/1.0.1-review.md) for dated verification evidenc
 
 ## Follow-up validation and review
 
-These checks remain open; publishing version 1.0 does not mark them passed.
+These checks remain open after publication.
 
 - [ ] Fresh Ubuntu installation following only the included instructions.
 - [ ] Upgrade/rollback rehearsal on a copy of an existing installation.
@@ -35,7 +35,7 @@ These checks remain open; publishing version 1.0 does not mark them passed.
 
 ## Publication procedure
 
-Commit the reviewed source, tag it `v1.0.1`, and build both packages from that
+Commit the reviewed source, tag it `v1.1.0`, and build all three packages from that
 exact source. Upload archives and checksums to a normal GitHub release, make it
 latest, and verify the public downloads. Do not mark it as a prerelease.
 Forum and Vault announcements are separate actions controlled by the owner.

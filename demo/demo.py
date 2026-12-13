@@ -189,6 +189,9 @@ def seed_database(path, value, world="rw_demo"):
         config["npcs"].update(policies)
         supplied = actions.settings(value.get("controlled_actions"))
         config["npcs"].update(supplied["npcs"])
+        # Preserve a DM's area pacing and opt-outs when reimporting content.
+        for area, control in supplied["village_areas"].items():
+            config["village_areas"].setdefault(area, control)
         for key, destination in supplied["destinations"].items():
             config["destinations"][key] = dict(destination, world=world)
         with store.db:

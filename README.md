@@ -5,24 +5,25 @@ world-text translation to **Neverwinter Nights: Enhanced Edition servers running
 NWNX:EE**. It runs alongside your game server. Server owners and DMs use its browser
 dashboard; players interact through the normal NWN:EE client.
 
-The development branch adds [NPC and companion improvements](docs/PW-NPC-IMPROVEMENTS.md):
-area filtering, clothing fallback, player-visible quest context, recruited companion
-inventory, public companion conversations, quiet Village Life and Claude API support.
+**Version 1.1.0** brings [Module Conversion](docs/MODULE-CONVERSION.md) to existing
+persistent worlds. Review dialogue and scripts, choose who can speak with AI, and
+test a converted copy while keeping native quests and shops. The update also adds
+[companion and NPC improvements](docs/PW-NPC-IMPROVEMENTS.md) and Anthropic Claude.
 
 ## Choose a download
 
-**Version 1.0.1** — the coordinated Server Add-on and Windows remote-installer update.
-The existing editable demo remains available from the 1.0.0 release.
-
 | Package | Purpose | Instructions |
 | --- | --- | --- |
-| [RoleWeaver-Server-Addon-1.0.1.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.0.1/RoleWeaver-Server-Addon-1.0.1.tar.gz) | Install directly on an existing Linux NWN/NWNX host | [Server add-on setup](START_ADDON.md) |
-| [RoleWeaver-Remote-Installer-1.0.1.zip](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.0.1/RoleWeaver-Remote-Installer-1.0.1.zip) | Configure the Linux host remotely from Windows; includes the matching add-on archive | `README.txt` inside the ZIP |
-| [RoleWeaver-Demo-1.0.0.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.0.0/RoleWeaver-Demo-1.0.0.tar.gz) | Explore the editable Linux demo | [Demo setup](START_DEMO.md) |
+| [RoleWeaver-Server-Addon-1.1.0.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.1.0/RoleWeaver-Server-Addon-1.1.0.tar.gz) | Install directly on an existing Linux NWN/NWNX host | [Server add-on setup](START_ADDON.md) |
+| [RoleWeaver-Remote-Installer-1.1.0.zip](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.1.0/RoleWeaver-Remote-Installer-1.1.0.zip) | Configure the Linux host from Windows with the bundled Add-on | `README.txt` inside the ZIP |
+| [RoleWeaver-Demo-1.1.0.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.1.0/RoleWeaver-Demo-1.1.0.tar.gz) | Explore the editable Linux demo | [Demo setup](START_DEMO.md) |
 
-Each download has its own **START_HERE.md** and **`bash setup.sh`** launcher.
-The Server Add-on also includes a localhost graphical installer: run
-**`bash setup.sh gui`** on Linux and use its printed SSH-tunnel URL from Windows.
+[All 1.1.0 downloads and checksums](https://github.com/RoleWeaverInfo/roleweaver-server/releases/tag/v1.1.0)
+
+On Linux, extract the archive and follow **START_HERE.md**. Run **bash setup.sh**
+for terminal setup or **bash setup.sh gui** for guided server setup. On Windows,
+extract the entire ZIP and follow **README.txt** to connect over SSH.
+
 The demo includes Crown Hall, forest robbery and cave hostage encounters, the
 caravan investigation, Royal Guide, merchants and authored character lore.
 Fresh instances contain no previous conversations, memories, player profiles or
@@ -35,17 +36,16 @@ This is not a native Windows server package; players use their usual NWN:EE clie
 
 ## Features
 
-- **PW module conversion (in development):** import and review existing modules,
-  edit NPC profiles, remember reached native dialogue and choose Original, AI or
-  Both conversation modes. Verified merchants describe live stock and open their
-  original stores on request. Native quests and trading rules remain authoritative.
-  [Conversion guide and limits](docs/MODULE-CONVERSION.md).
-  The [Briarford Watch test world](docs/PW-CONVERSION-TEST-WORLD.md) includes native
-  and compiled-only import cases, a quest, a merchant and a multiplayer checklist.
-  A scoped [Frozen North Academy or city conversion](docs/MODULE-CONVERSION.md#frozen-north-academy-pilot)
-  adds per-player quest awareness, native merchant integration and companion
-  conversation support while retaining the world's original quest scripts.
-
+- **Module Conversion** reads an existing module, with optional NWScript source.
+  Review the default non-hostile dialogue filter, edit profiles, then choose Original,
+  Both or AI conversations where safe. NPCs can remember reached dialogue and open
+  supported native stores. Scripted choices still control quest rewards.
+  [Conversion guide](docs/MODULE-CONVERSION.md) · [Briarford Watch test project](docs/PW-CONVERSION-TEST-WORLD.md)
+- **Village Life** lets nearby players overhear residents continuing earlier conversations.
+  DMs can set each area's pace and hourly limit. [Chatter settings](docs/VILLAGE_LIFE.md)
+- **Party support** includes familiar AI on summon, conversations with nearby players,
+  inventory access for supported recruits and journal context from world-specific adapters.
+  [Player commands](docs/COMMANDS.md) · [LLM settings](docs/LLM_SETTINGS.md)
 - **AI NPCs:** personalities, persistent memories, scoped lore, perception,
   approved movement, patrols, NPC visits, inventory tasks and assistance.
 - **DM control:** pause/resume, possession priority, spawning, movement and persistence.
@@ -77,7 +77,7 @@ activities, fair area rotation and a bounded waiting queue. See [NPC capacity](d
 
 ## Documentation and feedback
 
-- [Documentation index](docs/README.md), [release notes](docs/releases/1.0.1.md)
+- [Documentation index](docs/README.md), [release notes](docs/releases/1.1.0.md)
 - [Demo walkthrough](demo/PLAYTEST.md), [editing the demo](demo/CUSTOMIZE.md)
 - [Guided setup and upgrades](docs/GUIDED_SETUP.md)
 - [Developer setup](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md)
@@ -90,6 +90,6 @@ Use filtered support reports; do not post databases, keys, raw logs or private
 conversations. Separate optional model-evaluation notes are for administrators;
 they are not part of the in-game walkthrough.
 
-Application and current Server Add-on version: **1.0.1**. Source is under the
+Source is under the
 [MIT license](LICENSE); [asset/third-party notes](THIRD_PARTY_NOTICES.md) apply
 separately. Historical documentation remains available through Git history and tags.

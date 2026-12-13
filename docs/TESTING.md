@@ -25,5 +25,7 @@ playtest: targeting, takeover, persistent placement, store purchases and hagglin
 restart recovery, failed providers, and a fresh installation by following the written guide.
 
 Run `node tests/test_drafts.cjs` and `node tests/test_companion_templates.cjs`
-for browser draft recovery. Release checks also verify documentation links, clean
-seed data, distribution boundaries and checksums; see [the current review record](releases/1.0.1-review.md).
+for browser draft recovery. Use the NPC roster, slot management and model selection
+checks in the same folder (`test_npc_roster.cjs`, `test_npc_slots.cjs` and
+`test_llm_dashboard.cjs`). Release checks also verify documentation links, clean
+seed data, distribution boundaries and checksums; see [the current review record](releases/1.1.0-review.md).
