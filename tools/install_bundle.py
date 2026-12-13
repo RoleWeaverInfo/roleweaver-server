@@ -141,7 +141,7 @@ Keep existing plugins. Chat must be enabled (`NWNX_CHAT_SKIP=n`). NWNX Redis mus
 local port shown above. Review shared Redis users before changing its endpoint.
 
 - NPCs: bind a test creature to one profile, then Resume in the dashboard.
-- Companions: enable in the Companions dashboard; players opt in with `/rw companion on`.
+- Familiar AI starts on by default. Summon a familiar and address it by name in Talk. Use `/rw companion settings` for controls.
 - DM spawning/encounters: the two module flags above must agree with installed config
   `allow_dm_spawn` / `allow_persistent_spawn`. Fresh installs use these choices; updates preserve
   existing settings. Authorize actions/encounters separately in the dashboard.

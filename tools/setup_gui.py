@@ -92,7 +92,7 @@ def initial_profile(world="my_world"):
         "redis_port": 6379,
         "dashboard_port": 8743,
         "paths": paths,
-        "features": dict.fromkeys(profiles.FEATURES, False),
+        "features": profiles.default_features(),
         "resources": resources,
         "progress": {},
     }
@@ -180,7 +180,10 @@ def save_profile(payload):
         "redis_port": int(payload.get("redis_port", 6379)),
         "dashboard_port": int(payload.get("dashboard_port", 8743)),
         "paths": normalized,
-        "features": {key: bool(features.get(key, False)) for key in profiles.FEATURES},
+        "features": {
+            key: bool(features.get(key, default))
+            for key, default in profiles.default_features().items()
+        },
         "resources": [clean_path(v) for v in payload.get("resources", []) if v],
         "progress": dict(previous["progress"]) if previous else {},
     }

@@ -51,12 +51,17 @@ class InstallTests(unittest.TestCase):
         root = self.args.target
         first = (root / "current").resolve()
         config = json.loads((root / "config.json").read_text())
+        self.assertTrue(config["companions_enabled"])
+        config["companions_enabled"] = False
         config["model"] = "preserve-me"
         (root / "config.json").write_text(json.dumps(config))
         (root / "provider.env").write_text("ROLEWEAVER_API_KEY=test-private-value")
         self.install()
         self.assertNotEqual((root / "current").resolve(), first)
         self.assertEqual((root / "previous").resolve(), first)
+        self.assertFalse(
+            json.loads((root / "config.json").read_text())["companions_enabled"]
+        )
         self.assertEqual(
             json.loads((root / "config.json").read_text())["model"], "preserve-me"
         )
@@ -64,6 +69,12 @@ class InstallTests(unittest.TestCase):
             (root / "provider.env").read_text(), "ROLEWEAVER_API_KEY=test-private-value"
         )
         self.assertEqual((root / "provider.env").stat().st_mode & 0o777, 0o600)
+
+    def test_explicit_disable_in_new_world(self):
+        self.args.enable_companions = False
+        self.install()
+        config = json.loads((self.args.target / "config.json").read_text())
+        self.assertFalse(config["companions_enabled"])
 
     def test_other_world_refused(self):
         self.install()

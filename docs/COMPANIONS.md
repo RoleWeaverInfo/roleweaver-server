@@ -20,8 +20,9 @@ spell summons are future adapters, not supported by this first version.
    `rw_modulechat`. Install the complete generated scripts/compiled bundle, not
    just the new entry scripts. Keep the world's existing hooks and handlers.
 3. Restart the Role Weaver service and restart NWN to load the compiled bridge.
-4. Open **Companions** in the dashboard and click **Enable companion AI**.
-   Wait for **Confirmed by the game**. Companion AI then starts enabled for players. They can switch it off in game.
+4. Open **Companions** in the dashboard and check for **Confirmed by the game**.
+   Fresh installations default to enabled. If an existing server has AI disabled,
+   click **Enable companion AI**. Upgrades preserve an explicit server choice.
 
 The installation setting `"companions_enabled": true` in `config.json` remains
 the default until the dashboard saves a choice. Afterwards the saved dashboard
@@ -43,7 +44,7 @@ players continue to use `/rw companion settings` in game.
 - The confirmation line distinguishes a saved setting from one the game has
   applied. An offline game applies it after reconnecting. Older bridge scripts
   need an update to display confirmation; do not assume a save proves application.
-- **Companion personalities** lists familiar profiles after their first AI chat.
+- **Companion personalities** lists familiar profiles once the game reports them ready.
   The owner name and creature type are recorded when observed, so profiles can be
   identified and edited while offline. Earlier profiles acquire owner labels
   when their familiar is next observed. No raw public-CD-key identity is exposed.
@@ -67,8 +68,8 @@ raven, faerie dragon, pseudodragon and eyeball/beholder kin. **Other / unknown
 familiar** is the fallback. These are authored starting personalities; selecting
 one costs no LLM request. They do not invent world lore or an owner's history.
 
-- A new familiar profile receives a copy of the matching saved template on its
-  **first AI chat**. Summoning alone does not create a profile or call the model.
+- A new familiar receives a copy of the matching saved template as soon as it
+  is summoned and ready. This uses no model requests and takes no world NPC slot.
 - Returning familiars keep their saved personality and memories. Editing a
   template does not update existing companions, even after a restart or resummon.
 - To update an existing companion deliberately, select it under **Companion
@@ -99,6 +100,8 @@ owners or familiar types. The listed status describes recent observations; an
 unavailable familiar may be switched off by its player, possessed or in combat.
 
 ## Player walkthrough
+
+See the [Role Weaver command list](COMMANDS.md) for player and DM controls.
 
 Use the **Talk chat channel**, not the debug console or a tell.
 

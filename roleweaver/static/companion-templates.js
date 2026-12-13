@@ -8,7 +8,7 @@ class CompanionTemplateEditor {
     this.fields = ['role', 'personality', 'voice', 'lore', 'boundaries', 'guidance'];
     this.node = document.createElement('section');
     this.node.innerHTML = `<details id="cp-tpl-details"><summary><strong>Familiar starting templates</strong></summary>
-      <p>New companions automatically receive the matching template on their first AI chat. Edit these defaults before players summon and speak to their familiars.
+      <p>New familiars receive the matching template when they are first summoned and ready for AI conversation. Edit these defaults before players summon them.
         Existing personalities and memories stay as they are. No LLM request is needed to choose a template.</p>
       <label for="cp-tpl-select">Familiar type</label><select id="cp-tpl-select" disabled></select>
       <p id="cp-tpl-draft" class="context-note" role="status"></p>

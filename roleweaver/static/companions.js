@@ -1,11 +1,12 @@
-/* DM administration. Player opt-in and native familiar commands remain in game. */
+/* DM administration. Player controls and native familiar commands remain in game. */
 (() => {
   const host = document.getElementById('page-companions');
   const panel = document.createElement('section');
   panel.innerHTML = `
     <h2>Companion AI on this server</h2>
-    <p>Allow players to use Role Weaver with their wizard or sorcerer familiars.
-      Players still enable their own familiar with <code>/rw companion on</code>.</p>
+    <p>When enabled, AI starts automatically when a wizard or sorcerer summons a familiar.
+      Players can address it by name in Talk or use <code>/rw companion settings</code>.
+      <code>/rw companion off</code> switches it off for the current login.</p>
     <p id="cp-admin-status" class="context-note" role="status">Loading companion settings…</p>
     <div class="row"><button id="cp-admin-enable" class="primary" disabled>Enable companion AI</button>
       <button id="cp-admin-disable" class="stop" disabled>Disable companion AI</button></div>
@@ -16,7 +17,7 @@
   const editor = document.createElement('section');
   editor.innerHTML = `
     <h2>Companion personalities</h2>
-    <p>Profiles appear after a player first speaks to an enabled familiar.
+    <p>Profiles appear as soon as a summoned familiar is ready for AI conversation.
       Select one to shape its background and personality, including while its owner is offline.</p>
     <label for="cp-admin-select">Companion</label><select id="cp-admin-select" disabled></select>
     <p id="cp-admin-identity" class="muted"></p>
@@ -138,7 +139,9 @@
     }
     const row = data.companions.find(r => r.id === selected) || data.companions[0];
     $('empty').hidden = !!row; $('editor').hidden = !row;
-    $('empty').textContent = 'No familiar profiles yet. Enable companion AI, summon a familiar, use /rw companion on and speak to it.';
+    $('empty').textContent = data.enabled
+      ? 'No familiar profiles yet. Summon a familiar outside combat and stand near it.'
+      : 'Companion AI is disabled on this server.';
     if (row) {
       if (row.id !== selected || reload) loadProfile(row);
       $('select').value = row.id;

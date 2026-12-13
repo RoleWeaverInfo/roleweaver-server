@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tests import test_actions
 from roleweaver.companions import profile_id
+from roleweaver.module_limits import MAX_STORED_PROFILES
 from roleweaver import backup
 
 
@@ -54,12 +55,83 @@ class CompanionTests(unittest.TestCase):
         return profile_id(self.app.salt, "test", "key:Wizard", "nw_fm_cat")
 
     def test_opt_in_and_server_switch_required(self):
+        self.app.config["companions_enabled"] = False
         with patch.object(self.app.pool, "submit") as submit:
             self.app.event(self.event())
             self.assertFalse(submit.called)
             self.app.config["companions_enabled"] = True
             self.app.event(self.event(active=0))
             self.assertFalse(submit.called)
+
+    def test_ready_summon_creates_one_profile_and_first_chat_works_in_a_large_world(
+        self,
+    ):
+        self.assertTrue(self.app.companions_enabled())
+        self.app.world_session = "game"
+        store = self.app.store
+        with store.db:
+            store.db.executemany(
+                "INSERT INTO npcs VALUES (?, ?)",
+                ((f"town_{i}", json.dumps({"id": f"town_{i}"})) for i in range(2400)),
+            )
+        before = store.profile_count()
+        state = self.event(kind="companion_state", creature="familiar:1", opted_in=1)
+        state.pop("text")
+        with (
+            patch.object(self.app.pool, "submit") as submit,
+            patch.object(store, "list_npcs", side_effect=AssertionError("roster scan")),
+        ):
+            self.app.event(state)
+            self.app.event(dict(state, tick=11))
+            submit.assert_not_called()
+            self.assertEqual(store.profile_count(), before + 1)
+        (row,) = self.app.companion_dashboard()["companions"]
+        self.assertEqual(row["status"], "AI ready")
+        self.assertEqual(row["owner"], "Wizard")
+        self.assertEqual(store.transcript(row["id"], row["id"]), [])
+        self.assertFalse(store.placements())
+        store.save(dict(store.get(row["id"]), personality="Gentle and curious"))
+        resummon = dict(state, object="456", token="again", tick=12)
+        with patch.object(self.app.pool, "submit") as submit:
+            self.app.event(resummon)
+            submit.assert_not_called()
+            self.app.event(
+                dict(resummon, kind="companion_chat", text="Hello!", sequence=2)
+            )
+            submit.assert_called_once()
+        self.assertEqual(submit.call_args.args[3]["personality"], "Gentle and curious")
+        self.assertEqual(store.profile_count(), before + 1)
+
+    def test_unready_or_disabled_summon_does_not_create_profile(self):
+        self.app.world_session = "game"
+        state = self.event(kind="companion_state", creature="familiar:1", opted_in=1)
+        before = self.app.store.profile_count()
+        with patch.object(self.app.pool, "submit") as submit:
+            for change in (
+                dict(active=0),
+                dict(opted_in=0),
+                dict(session="old"),
+                dict(world="other"),
+            ):
+                self.app.event(dict(state, **change))
+            self.app.event(dict(state, kind="companion_chat", opted_in=0))
+            self.app.save_companion_enabled(dict(enabled=False))
+            self.app.event(state)
+            submit.assert_not_called()
+        self.assertEqual(self.app.store.profile_count(), before)
+
+    def test_first_chat_before_heartbeat_uses_world_storage_limit(self):
+        with (
+            patch.object(self.app.pool, "submit") as submit,
+            patch.object(
+                self.app.store, "profile_count", return_value=MAX_STORED_PROFILES
+            ) as count,
+        ):
+            self.app.event(self.event())
+            submit.assert_not_called()
+            count.return_value -= 1
+            self.app.event(self.event(sequence=2))
+            submit.assert_called_once()
 
     def test_private_profiles_and_backup_no_placements(self):
         npc = self.run_chat()

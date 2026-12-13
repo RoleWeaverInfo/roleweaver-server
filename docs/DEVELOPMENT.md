@@ -214,8 +214,9 @@ client UI rendering and natural model responses still need a player playtest.
 
 The DM's Companions panel uses `companion_admin.py` and `static/companions.js`.
 Editable starting personalities live in `companion_templates.py` and
-`static/companion-templates.js`. The first AI chat snapshots a template into a new
-profile; resummons never replace it. Template matching uses game type IDs or exact
+`static/companion-templates.js`. The first ready familiar state from the current
+game session creates the profile without a model request. An accepted first chat
+also creates it if needed. Resummons keep the profile. Template matching uses game type IDs or exact
 DM-configured resrefs, never player names or chat. Portable backup format 15 carries
 the saved template bank; older backups get the shipped defaults. Test this path
 with `python -m unittest tests.test_companion_templates`.

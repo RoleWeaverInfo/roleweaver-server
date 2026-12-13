@@ -30,6 +30,12 @@ class SetupGuiTests(unittest.TestCase):
         self.assertNotIn("provider", shown)
         self.assertNotIn("password", json.dumps(shown).lower())
 
+    def test_new_world_defaults_to_familiar_ai_only(self):
+        features = setup_gui.initial_profile()["features"]
+        self.assertEqual(
+            [key for key, enabled in features.items() if enabled], ["companions"]
+        )
+
     def test_remote_browser_filters_module_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
