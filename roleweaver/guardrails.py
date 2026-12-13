@@ -83,7 +83,7 @@ class RequestBudget:
         self.players = {}
         self.total = deque()
 
-    def admit(self, player):
+    def admit(self, player, *, reserve=0):
         now = self.clock()
         cutoff = now - 60
         while self.total and self.total[0] <= cutoff:
@@ -94,9 +94,11 @@ class RequestBudget:
             if not q:
                 del self.players[key]
         q = self.players.get(player)
-        if q is not None and len(q) >= self.per_player:
+        # Optional background work can leave capacity for a follow-up.
+        reserve = max(0, reserve)
+        if len(q or ()) + reserve >= self.per_player:
             return False
-        if len(self.total) >= self.global_limit:
+        if len(self.total) + reserve >= self.global_limit:
             return False
         self.players.setdefault(player, deque()).append(now)
         self.total.append(now)

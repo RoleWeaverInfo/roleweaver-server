@@ -1,4 +1,4 @@
-"""Two-turn patrol check-ins. Only acknowledged speech enters either transcript.
+"""Patrol check-ins and ambient talk. Only acknowledged speech enters either transcript.
 
 One background generation at a time leaves dialogue workers for players. Both
 participants are revalidated before each request and the game validates again
@@ -7,7 +7,7 @@ before speech. No NPC chat event can recursively start another conversation.
 
 import secrets
 import time
-from . import provider, safeguards, guardrails, perception, party_banter
+from . import ambient, provider, safeguards, guardrails, perception, party_banter
 
 
 class CheckinService:
@@ -275,7 +275,8 @@ class CheckinService:
         if not self.checkin_valid(item):
             self.checkin_notice = "Check-in skipped: both NPCs must be visible, within 6 metres and idle in AUTO."
             return
-        if not self.request_budget.admit("npc-checkins"):
+        # Avoid starting ambient talk on the last available request.
+        if not self.request_budget.admit("npc-checkins", reserve=int(item["ambient"])):
             return
         self.checkin_last[key] = now
         self.set_setting("checkin_last", self.checkin_last)
@@ -332,44 +333,35 @@ class CheckinService:
             with self.lock:
                 if self.checkin is not item or not self.checkin_valid(item):
                     return
-                speaker = item["pair"][item["turn"]]
-                listener = item["pair"][1 - item["turn"]]
+                turn = item["turn"]
+                speaker, listener = item["pair"]
+                if turn == 1:
+                    speaker, listener = listener, speaker
                 partner = self.store.get(listener)
-                profile = dict(
-                    self.store.get(speaker), world_lore=self.store.world_lore()
-                )
-                profile["access_lore"] = self.store.lore_for(profile)
+                profile = self.store.get(speaker)
+                if not item.get("party"):
+                    profile["world_lore"] = self.store.world_lore()
+                    profile["access_lore"] = self.store.lore_for(profile)
                 profile["checkin"] = dict(
                     partner=partner["name"],
                     purpose=item.get("purpose", ""),
                 )
                 profile["perception"] = perception.snapshot(self.states[speaker])
+                if item.get("ambient"):
+                    # Local colour only. Avoid sending an entire city square.
+                    view = profile["perception"]
+                    if len(view["objects"]) > 8:
+                        nearest = sorted(
+                            view["objects"], key=lambda obj: obj["distance"]
+                        )
+                        view.update(objects=nearest[:8], truncated=True)
                 profile["surroundings"] = profile["perception"]["objects"]
-                profile["checkin_reports"] = self.checkin_reports(speaker)
+                if not item.get("ambient") and not item.get("party"):
+                    profile["checkin_reports"] = self.checkin_reports(speaker)
                 if item.get("scene"):
                     profile["encounter"] = self.encounter_context(speaker)
                 config = dict(self.config)
                 policy = safeguards.settings(self.safeguard_policy)
-                history = self.store.transcript(speaker, "npc:" + listener, 8)
-                prompt = (
-                    "Begin a brief friendly check-in with this colleague. Ask how things are; do not invent trouble."
-                    if item["turn"] == 0
-                    else "Answer the colleague's last spoken question briefly, using only your own knowledge. It is fine to have nothing to report."
-                )
-                if item.get("social"):
-                    prompt = (
-                        (
-                            "Start a natural, brief conversation with this neighbour in one short sentence of at most 20 words. "
-                            "Vary the topic from recent exchanges: share an interest, a personal opinion, something from your work, "
-                            "or a detail from your own permitted lore or memories, or ask one related question instead. "
-                            "You need not begin with a greeting or request a status report. "
-                            if item["turn"] == 0
-                            else "Respond naturally to your neighbour in one short sentence of at most 20 words. Add a relevant thought, opinion or "
-                            "detail from your own knowledge rather than just acknowledging or reporting that all is well. "
-                        )
-                        + "Introduce information your neighbour may not know, but do not invent world events, completed actions, possessions or private lore you cannot share. Use only one thought or question, ideally 8–15 words, never more than 20 words."
-                    )
-                history.append(dict(speaker="player", text=prompt))
                 if item.get("party"):
                     bond = party_banter.relationship(
                         self.store, speaker, listener, item["party_scope"]
@@ -377,19 +369,39 @@ class CheckinService:
                     # Own biography remains available for personal anecdotes. Do not
                     # fetch the other actor's profile, public world plot or private
                     # player memories to fill gaps in what this party has learned.
-                    profile["world_lore"], profile["access_lore"] = "", []
-                    profile["checkin_reports"] = []
                     profile["story"] = item["story"]
                     profile["party_bond"] = bond
                     profile["checkin"][
                         "purpose"
                     ] = "Travelling companions discussing their shared adventure, visible surroundings and personal interests. Use your own biography only for non-secret personal background. Quest and world knowledge is limited to the shared player's current journal and fresh observations. Never disclose future stages or private player conversations."
-                    history = bond["shared_conversations"][-12:] + [
-                        dict(
-                            speaker="player",
-                            text=party_banter.prompt(bond, item["story"], item["turn"]),
+                    history = bond.pop("shared_conversations")[-12:]
+                else:
+                    history = self.store.transcript(
+                        speaker, "npc:" + listener, 10 if item.get("ambient") else 8
+                    )
+                if item.get("ambient"):
+                    history, known, prompt = ambient.conversation(
+                        history, turn, partner["name"]
+                    )
+                    profile["checkin"].update(ambient=True, name_known=known)
+                    if not item.get("party"):
+                        profile["checkin"][
+                            "purpose"
+                        ] = "A passing conversation between two nearby residents."
+                    elif turn == 0:
+                        prompt += (
+                            " If you need a new subject, consider this. "
+                            + party_banter.topic_hint(bond, item["story"])
                         )
-                    ]
+                elif item.get("party"):
+                    prompt = party_banter.prompt(bond, item["story"], turn)
+                else:
+                    prompt = (
+                        "Begin a brief friendly check-in with this colleague. Ask how things are. Do not invent trouble."
+                        if turn == 0
+                        else "Answer the colleague's last spoken question briefly, using only your own knowledge. It is fine to have nothing to report."
+                    )
+                history.append(dict(speaker="player", text=prompt))
                 if item.get("topic") and item["turn"] == 0:
                     history[-1]["text"] = (
                         "Ask your partner one brief question about the player's requested topic below. "
@@ -431,6 +443,8 @@ class CheckinService:
                     config, profile, memories, guardrails.clean_history(history)
                 )
             text = provider.game_speech(safeguards.scrub(text, policy)[0])
+            if item.get("ambient") and not known:
+                text = ambient.omit_address(text, partner["name"])
             with self.lock:
                 if self.checkin is not item or not self.checkin_valid(item):
                     return
@@ -507,6 +521,7 @@ class CheckinService:
                 speaker, "Check-in rejected by game; no conversation replayed."
             )
             return
+        item.pop("request", None)
         peer = pending["peer"]
         own_thread = (
             party_banter.thread(item["party_scope"], peer)
@@ -526,13 +541,27 @@ class CheckinService:
             "player",
             name + " reported (unverified): " + pending["text"],
         )
-        if item["turn"] == 1:
+        # Occasionally let the opener finish the thought. Never extend an
+        # errand, scene or patrol, and yield to players and familiar requests.
+        closing = (
+            item["turn"] == 1
+            and item.get("ambient")
+            and not item.get("topic")
+            and not self.busy
+            and not self.companion_work
+            and secrets.randbelow(5) == 0
+        )
+        if (
+            (item["turn"] == 0 or closing)
+            and self.checkin_valid(item)
+            and self.request_budget.admit("npc-checkins", reserve=2 if closing else 0)
+        ):
+            item["turn"] += 1
+            self.checkin_working += 1
+            self.queue_checkin(item)
+        elif item["turn"] >= 1:
             self.cancel_checkin(
                 speaker, "Check-in completed; conversation retained for both NPCs."
             )
-        elif self.checkin_valid(item) and self.request_budget.admit("npc-checkins"):
-            item["turn"] = 1
-            self.checkin_working += 1
-            self.queue_checkin(item)
         else:
             self.cancel_checkin(speaker, "Check-in interrupted before reply")

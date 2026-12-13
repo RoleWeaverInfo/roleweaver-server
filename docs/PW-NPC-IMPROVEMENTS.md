@@ -84,8 +84,10 @@ both the updated service and a rebuilt game bridge/module.
 Quiet allows at least five minutes between social attempts in an area; Normal
 uses three minutes and Lively eighteen seconds. The default area cap is six attempted
 conversations per hour, with a server-wide ceiling of 300 and at least four
-seconds between starts across areas. Each exchange has at most two short AI replies
-and still uses the normal provider/request budgets. Failed attempts count too.
+seconds between starts across areas. NPCs can continue a previous conversation
+from their shared history. Most exchanges last two short lines. An occasional
+third line lets the first speaker respond when the server has capacity.
+The normal request budgets apply. Failed attempts count too.
 Runtime counters reset on service restart. Player conversations, combat and DM
 control take priority. The service checks fresh engine-reported player hearing
 range for both speakers before ambient generation and again before each line.
