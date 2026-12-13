@@ -98,6 +98,7 @@ int RWSlotMakeRoom()
 int RWSlotBind(object npc,int background=FALSE)
 {
     if(!GetIsObjectValid(npc) || GetLocalString(npc,"rw_import_profile")=="" || GetIsPC(npc) || GetIsDMPossessed(npc))return FALSE;
+    if(GetLocalInt(npc,"rw_import_social") && GetLocalInt(npc,"random_spawn"))return FALSE;
     object m=GetModule();int tick=GetLocalInt(m,"rw_tick");
     if(GetLocalString(npc,"rw_id")!="")
     {
@@ -152,6 +153,7 @@ int RWSlotEligible(object pc,object npc)
         && !GetIsDMPossessed(pc) && !GetIsPossessedFamiliar(pc) && GetIsObjectValid(npc)
         && !GetIsDead(npc) && !GetIsDMPossessed(npc) && !GetIsInCombat(pc) && !GetIsInCombat(npc)
         && !GetIsEnemy(pc,npc) && GetLocalString(npc,"rw_import_profile")!=""
+        && !(GetLocalInt(npc,"rw_import_social") && GetLocalInt(npc,"random_spawn"))
         && GetLocalString(npc,"rw_dialog_mode")!="original" && RWSlotReachable(pc,npc,RWHearingRange());
 }
 void RWSlotCancel(object pc)

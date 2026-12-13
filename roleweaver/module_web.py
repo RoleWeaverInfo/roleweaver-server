@@ -87,6 +87,7 @@ def upload(handler, app):
                 "analysis_bundle_root",
                 "area_scope",
                 "blueprint_scope",
+                "npc_filter",
             )
             if query.get(key)
         }

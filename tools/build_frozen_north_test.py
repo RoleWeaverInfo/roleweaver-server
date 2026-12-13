@@ -1,4 +1,4 @@
-"""Build an isolated Academy or city conversion from an administrator's Frozen North repo.
+"""Build an isolated regional or whole-world conversion from an administrator's Frozen North repo.
 
 No third-party module, database, NPC dialogue or compiled content is bundled with
 Role Weaver. Original scripts, maps, journals and store blueprints are preserved.
@@ -222,21 +222,37 @@ def build(args):
     resources = Resources(original, config)
     scope = getattr(args, "scope", "academy")
     areas = selected_areas(resources, scope)
-    config["area_scope"] = ",".join(areas)
-    if args.resume:
+    config["area_scope"] = ",".join(areas) if scope != "world" else ""
+    config["npc_filter"] = getattr(args, "npc_filter", "all")
+    if args.resume and (output / "report.json").is_file():
         report, review, details = [
             json.loads((output / (n + ".json")).read_text(encoding="utf-8"))
             for n in ("report", "review", "script-analysis")
         ]
         if review["module_sha256"] != sha256(original):
             raise ValueError("Original module changed; use a fresh build folder")
-        if sorted(report.get("conversion_scope", {}).get("areas", [])) != sorted(areas):
+        if review.get("scope_name", scope) != scope or (
+            scope != "world"
+            and sorted(report.get("conversion_scope", {}).get("areas", []))
+            != sorted(areas)
+        ):
             raise ValueError("Cached analysis has a different area scope")
+        if review.get("npc_filter", "all") != config["npc_filter"]:
+            raise ValueError("Cached analysis has a different NPC selection rule")
     else:
         report, review, details = analyse(
             original, config, lambda s: print(s, flush=True)
         )
+        for name, value in (
+            ("report", report),
+            ("review", review),
+            ("script-analysis", details),
+        ):
+            (output / (name + ".json")).write_text(
+                json.dumps(value, indent=2), encoding="utf-8"
+            )
     prepare_external_dialogues(review, resources, config)
+    review["scope_name"] = scope
     nodes = {}
     node_cache = {}
     quest_tags = {"q_wailing"}
@@ -248,6 +264,8 @@ def build(args):
                 gff(resources.module.get(area_ref, 2012)).get("Name")
             )
         nodes[row["id"]] = node
+        if not row["enabled"]:
+            continue
         variables = {v["Name"]: v.get("Value") for v in node.get("VarTable", [])}
         for key, value in variables.items():
             if (
@@ -261,8 +279,14 @@ def build(args):
         profile = row["profile"]
         if note:
             profile.update(role=note[0], personality=note[1], lore=LORE + " " + note[2])
-        elif scope == "city":
-            city_profile(row, node, resources, row.get("area") or "Neverwinter")
+        elif scope in ("city", "world"):
+            city_profile(
+                row,
+                node,
+                resources,
+                row.get("area") or "the Sword Coast",
+                world=scope == "world",
+            )
         else:
             if not profile["lore"].startswith(LORE):
                 profile["lore"] = (LORE + " " + profile["lore"])[:6000]
@@ -284,13 +308,15 @@ def build(args):
         # These reviewed mappings can also identify clones restored by TFN's
         # seeded spawn database. Static placements retain their stable IDs.
         row["spawn_instances"] = True
-        row["area_scope"] = list(areas)
+        row["area_scope"] = list(areas) if scope != "world" else []
         review_merchant(row, node, resources, report)
     selected_placed = [r for r in review["npcs"] if r["kind"] == "placed"]
     expected = sum(
         len(gff(resources.module.get(a, 2023)).get("Creature List", [])) for a in areas
     )
-    if len(selected_placed) != expected or any(r["issues"] for r in review["npcs"]):
+    if len(selected_placed) != expected or any(
+        r["issues"] for r in review["npcs"] if r["enabled"]
+    ):
         (output / "issues.json").write_text(json.dumps(review, indent=2))
         raise ValueError(
             "Selected scope has missing or unresolved NPCs; see issues.json"
@@ -427,12 +453,15 @@ RWTFNOpenMerchant(npc,shop,pc);}
                 output_sha256=sha256(target),
                 scope=list(areas),
                 scope_name=scope,
+                npc_filter=config["npc_filter"],
                 merchants=sum(
-                    bool(r.get("merchant", {}).get("verified")) for r in review["npcs"]
+                    r["enabled"] and bool(r.get("merchant", {}).get("verified"))
+                    for r in review["npcs"]
                 ),
                 embedded_dialogues=config.get("reviewed_external_dialogues", {}),
-                placed_npcs=len(selected_placed),
-                profiles=len(review["npcs"]),
+                placed_npcs=sum(r["enabled"] for r in selected_placed),
+                profiles=sum(r["enabled"] for r in review["npcs"]),
+                excluded_profiles=sum(not r["enabled"] for r in review["npcs"]),
                 native_resources_preserved=len(protected),
                 quest_tags=sorted(quest_tags),
                 merchant_source_sha256=sha256(source_dir / "inc_merchant.nss"),
@@ -449,7 +478,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("repo", "output", "compiler", "runtime", "includes"):
         p.add_argument("--" + key, type=Path, required=True)
-    p.add_argument("--scope", choices=("academy", "city"), default="academy")
+    p.add_argument("--scope", choices=("academy", "city", "world"), default="academy")
+    p.add_argument(
+        "--npc-filter",
+        choices=("all", "dialogue_nonhostile"),
+        default="dialogue_nonhostile",
+    )
     p.add_argument(
         "--resume",
         action="store_true",

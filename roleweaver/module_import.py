@@ -10,6 +10,7 @@ from .module_reader.analysis_formats import decode, gff
 from .store import DEFAULT_NPC
 from . import module_merchants
 from .module_limits import MAX_CONVERSION_PROFILES
+from .module_eligibility import Eligibility
 
 MODES = ("original", "ai", "both")
 PROFILE_FIELDS = ("name", "role", "personality", "voice", "lore", "boundaries")
@@ -42,6 +43,7 @@ def dialogue_blockers(document):
 def analyse(path, config, progress=lambda text: None):
     report, details = build_report(path, config, progress)
     res = Resources(path, config)
+    selector = Eligibility(res, config.get("npc_filter", "all"))
     source_rows = []
     source_dir = config.get("source_dir")
     external = {}
@@ -165,6 +167,7 @@ def analyse(path, config, progress=lambda text: None):
                 "Existing Role Weaver binding: review manually to avoid double integration"
             )
         conversation = char["conversation"]
+        eligibility = selector.classify(node, conversation)
         doc = {}
         if conversation:
             try:
@@ -209,7 +212,8 @@ def analyse(path, config, progress=lambda text: None):
                 kind=char["kind"],
                 conversation=conversation,
                 original_handler=original,
-                enabled=not conversion_issues,
+                enabled=not conversion_issues and eligibility["eligible"],
+                eligibility=eligibility,
                 mode="inherit",
                 profile=profile,
                 ai_only_blockers=sorted(set(blockers)),
@@ -226,6 +230,7 @@ def analyse(path, config, progress=lambda text: None):
         module_sha256=report["module"]["sha256"],
         default_mode="both",
         npcs=rows,
+        npc_filter=selector.rule,
         quests="original",
         note="Profile drafts contain descriptions only. Review dialogue evidence before adding knowledge; hidden branches are not automatically granted to NPCs.",
     )
@@ -248,6 +253,8 @@ def validate_review(value, previous):
             raise ValueError("Unknown or duplicate character")
         seen.add(row["id"])
         base = old[row["id"]]
+        if row.get("enabled") and not base.get("eligibility", {}).get("eligible", True):
+            raise ValueError(base["name"] + ": excluded by the import selection rule")
         if type(row.get("enabled")) is not bool or row.get("mode") not in (
             *MODES,
             "inherit",

@@ -10,8 +10,12 @@ from roleweaver.module_export import literal
 def selected_areas(resources, scope):
     if scope == "academy":
         return ("acad_lobby", "acad_train")
+    if scope == "world":
+        return tuple(
+            sorted(name for name, kind in resources.module.index if kind == 2012)
+        )
     if scope != "city":
-        raise ValueError("Choose academy or city scope")
+        raise ValueError("Choose academy, city or world scope")
     return tuple(
         sorted(
             name
@@ -27,7 +31,7 @@ def selected_areas(resources, scope):
     )
 
 
-def city_profile(row, node, resources, area_name):
+def city_profile(row, node, resources, area_name, world=False):
     """Use own description and unconditional introduction, never hidden branches."""
     profile = row["profile"]
     name = row["name"].lower()
@@ -88,8 +92,12 @@ def city_profile(row, node, resources, area_name):
             + row["name"]
             + " in "
             + area_name
-            + ". Neverwinter is under quarantine because of the Wailing Death. "
-            "Your own established description: "
+            + (
+                ". Your knowledge is local to this place and your own established background. "
+                if world
+                else ". Neverwinter is under quarantine because of the Wailing Death. "
+            )
+            + "Your own established description: "
             + description
             + (
                 " Your unconditional native introduction, as character evidence rather than a required greeting: "
@@ -129,7 +137,20 @@ def review_merchant(row, node, resources, report):
         for n in doc.get(key, [])
     }
     if counts[tag] != 1 or "merchant" not in scripts:
-        raise ValueError("Review custom or ambiguous merchant: " + row["name"])
+        from roleweaver.module_merchants import EMPTY
+
+        row["merchant"] = dict(
+            verified=False,
+            settings=dict(EMPTY),
+            scripts=sorted(scripts - {""}),
+            note="Custom shop or ambiguous store mapping. Keep this character's original shop dialogue; AI does not bypass its access rules or custom transactions.",
+        )
+        warning = (
+            "Native shop retained for manual review: " + row["name"] + " (" + tag + ")"
+        )
+        if warning not in report["warnings"]:
+            report["warnings"].append(warning)
+        return False
     row["merchant"] = dict(
         verified=True,
         settings=dict(enabled=True, tag=tag, buy_adjust=0, sell_adjust=0),
@@ -140,9 +161,13 @@ def review_merchant(row, node, resources, report):
 
 
 def prepare_external_dialogues(review, resources, config):
-    """Pin base-game saddlebag dialogue for embedding into this local copy."""
+    """Pin reviewed base-game dialogue for embedding into this local copy."""
     approved = {}
     for row in review["npcs"]:
+        if not row["conversation"] or not row.get("eligibility", {}).get(
+            "eligible", True
+        ):
+            continue
         if (
             row["issues"]
             in (
@@ -153,11 +178,9 @@ def prepare_external_dialogues(review, resources, config):
             )
             and (row["conversation"], 2029) not in resources.module.index
         ):
-            if row["conversation"] != "x3_dlg_saddlebag":
-                continue
             raw, origin = resources.get(row["conversation"], 2029)
-            if origin != "game:x3_dlg_saddlebag.dlg":
-                raise ValueError("Unexpected saddlebag dialogue source")
+            if origin != "game:" + row["conversation"] + ".dlg":
+                raise ValueError("External dialogue needs resource-provider review")
             approved[row["conversation"]] = hashlib.sha256(raw).hexdigest()
             row["issues"] = []
             row["enabled"] = True
@@ -167,8 +190,28 @@ def prepare_external_dialogues(review, resources, config):
 def write_bindings(bridge, review, nodes, areas):
     """Area-local lookup tables, with bounded nearby repair for database spawns."""
     tables = defaultdict(dict)
+    enabled = [r for r in review["npcs"] if r["enabled"]]
+    allow_scripts = []
+    for offset in range(0, len(enabled), 250):
+        name = "rta_" + str(offset // 250)
+        allow_scripts.append(name)
+        lines = ["void main(){object m=GetModule();"]
+        lines.extend(
+            f'SetLocalInt(m,{literal("rw_tfna_" + row["id"])},TRUE);'
+            for row in enabled[offset : offset + 250]
+        )
+        lines.append("}")
+        (bridge / (name + ".nss")).write_text("\n".join(lines))
+    social = int(review.get("npc_filter") == "dialogue_nonhostile")
+    (bridge / "rw_tfn_allow.nss").write_text(
+        'void main(){SetLocalInt(GetModule(),"rw_tfn_social",'
+        + str(social)
+        + ");"
+        + "".join(f'ExecuteScript("{name}",GetModule());' for name in allow_scripts)
+        + "}"
+    )
     for row in review["npcs"]:
-        if row["kind"] != "placed":
+        if row["kind"] != "placed" or not row["enabled"]:
             continue
         node = nodes[row["id"]]
         area = row["source"].split(".")[0]
@@ -184,7 +227,7 @@ def write_bindings(bridge, review, nodes, areas):
         '#include "rw_tfn_place"',
         "void main(){object area=OBJECT_SELF;string ref=GetResRef(area);",
     ]
-    scripts = []
+    scripts = ["rw_tfn_allow", *allow_scripts]
     for area in areas:
         script = "rtb_" + hashlib.sha256(area.encode()).hexdigest()[:12]
         scripts.append(script)
@@ -197,6 +240,9 @@ def write_bindings(bridge, review, nodes, areas):
                     id=row["id"],
                     dialog=row["conversation"],
                     safe=int(not row["ai_only_blockers"]),
+                    social=int(
+                        row.get("eligibility", {}).get("rule") == "dialogue_nonhostile"
+                    ),
                 ),
                 separators=(",", ":"),
                 ensure_ascii=False,
@@ -205,7 +251,7 @@ def write_bindings(bridge, review, nodes, areas):
                 f'SetLocalString(area,{literal("rw_tfn_" + key)},{literal(value)});'
             )
         lines += [
-            f'SetLocalString(area,"rw_tfn_scope",{literal("," + ",".join(areas) + ",")});',
+            f'SetLocalString(area,"rw_tfn_scope",{literal("," + ",".join(areas) + "," if review.get("scope_name") != "world" else "")});',
             f'SetLocalString(area,"rw_tfn_build",{literal(review["module_sha256"])});',
             'SetLocalInt(area,"rw_tfn_table",TRUE);}',
         ]

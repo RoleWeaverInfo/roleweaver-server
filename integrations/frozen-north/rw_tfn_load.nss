@@ -3,6 +3,7 @@
 void main()
 {
     ExecuteScript("on_mod_load",GetModule());
+    ExecuteScript("rw_tfn_allow",GetModule());
     SetLocalString(GetModule(),"rw_story_context_hook","rw_tfn_story");
     SetLocalString(GetModule(),"rw_native_shop_hook","rw_tfn_shop");
     ExecuteScript("rw_init",GetModule());

@@ -12,7 +12,7 @@ void main()
     SetEventScript(npc,EVENT_SCRIPT_CREATURE_ON_DIALOGUE,"nw_c2_default4");
     SetLocalString(area,"rw_tfn_build","fixture-build");SetLocalString(area,"rw_tfn_scope",",acad_lobby,");
     string key="rw_tfn_"+GetResRef(npc)+"|"+GetTag(npc)+"|"+GetName(npc);
-    SetLocalString(area,key,"{\"id\":\"mi_12345678\",\"dialog\":\"\",\"safe\":1}");
+    SetLocalString(area,key,"{\"id\":\"mi_12345678\",\"dialog\":\"\",\"safe\":1,\"social\":1}");
     RWTFNPrepare(npc,area);
     Check(GetLocalString(npc,"rw_import_profile")=="mi_12345678","reviewed database resident receives correct profile");
     Check(GetLocalString(npc,"rw_import_handler")=="nw_c2_default4","native conversation handler retained");
@@ -36,6 +36,21 @@ void main()
     ExecuteScript("rw_unbind",npc);RWBind(unknown,"manual_test",OBJECT_INVALID);
     RWImportRetireDistant();Check(GetLocalString(unknown,"rw_id")=="manual_test","manual DM binding is never evicted");
     ExecuteScript("rw_unbind",unknown);
+    SetLocalInt(m,"rw_tfn_social",TRUE);
+    SetLocalInt(npc,"random_spawn",TRUE);RWTFNPrepare(npc,area);
+    Check(GetLocalString(npc,"rw_import_profile")=="","random spawn loses old conversion metadata");
+    Check(GetEventScript(npc,EVENT_SCRIPT_CREATURE_ON_DIALOGUE)=="nw_c2_default4","excluded creature native dialogue handler restored");
+    Check(GetIsObjectValid(npc),"excluded creature remains alive and present");
+    DeleteLocalInt(npc,"random_spawn");RWTFNPrepare(npc,area);
+    Check(GetLocalInt(npc,"rw_import_social"),"eligible resident receives social selection policy");
+    SetLocalInt(m,"rw_tfna_mi_12345678",TRUE);DeleteLocalString(area,key);
+    RWTFNPrepare(npc,area);
+    Check(GetLocalString(npc,"rw_import_profile")=="mi_12345678","approved travelling companion keeps its profile without a local placement mapping");
+    DeleteLocalInt(m,"rw_tfna_mi_12345678");RWTFNPrepare(npc,area);
+    Check(GetLocalString(npc,"rw_import_profile")=="","previously converted excluded resident returns to native control");
+    SetLocalString(unknown,"rw_import_profile","mi_99999999");SetLocalInt(unknown,"rw_import_social",TRUE);
+    SetLocalInt(unknown,"random_spawn",TRUE);
+    Check(!RWSlotBind(unknown,FALSE),"random combat spawn cannot occupy an AI slot");
     // Generated city table and native store checks are appended by the local audit builder.
     ExecuteScript("rw_ci_tables",m);
     WriteTimestampedLogEntry("RW_CITY_TEST FINISHED");

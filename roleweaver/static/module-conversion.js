@@ -6,6 +6,8 @@
     <p>Review a module, edit its NPC profiles and prepare a separate AI-enabled copy. Original maps, quests and compiled scripts stay in control. This first milestone does not take over quests.</p>
     <label for="mi-file">Upload an extracted .mod file (up to 1 GB)</label><input id="mi-file" type="file" accept=".mod">
     <label for="mi-path">Or a module path on the Server Addon computer</label><input id="mi-path" placeholder="/srv/nwn/modules/my_world.mod">
+    <label for="mi-npc_filter">Characters to convert</label><select id="mi-npc_filter"><option value="dialogue_nonhostile">NPCs with dialogue who are not hostile by default</option><option value="all">Review all characters individually</option></select>
+    <p>The dialogue filter leaves hostile creatures, marked random spawns and characters without authored dialogue under native control. Unknown factions need review. Ordinary civilian respawns remain eligible; scripts can still change attitudes during play.</p>
     <details><summary>Optional resources and NWScript source</summary>
       <p>These paths are on the Server Addon computer, including when you use a remote browser. Supplied .nss files are review evidence; they do not replace compiled scripts.</p>
       <label for="mi-game_root">NWN installation folder</label><input id="mi-game_root">
@@ -104,10 +106,10 @@
     const row = current(); $('character').hidden = !row;
     if (!row) return;
     $('source').textContent = row.source + ' · profile ' + row.id;
-    $('enabled').checked = row.enabled; $('enabled').disabled = !!row.issues.length;
+    $('enabled').checked = row.enabled; $('enabled').disabled = !!row.issues.length || row.eligibility?.eligible === false;
     $('mode').value = row.mode;
     $('mode').querySelector('option[value="ai"]').disabled = !!row.ai_only_blockers.length;
-    $('blockers').textContent = [...row.issues, ...row.ai_only_blockers].join(' · ');
+    $('blockers').textContent = [...(row.eligibility?.eligible === false ? row.eligibility.reasons : []), ...row.issues, ...row.ai_only_blockers].join(' · ');
     $('merchant').checked = !!row.merchant?.settings.enabled;
     $('merchant').disabled = !row.merchant?.verified;
     $('merchant-info').textContent = row.merchant ? row.merchant.note + (row.merchant.verified ? ' Store: ' + row.merchant.settings.tag + '. Native prices, buy/sell rules and quest scripts are preserved. Save and apply to update the running world; use the updated bridge when exporting.' : '') : 'Import the original module again to detect native merchants.';
@@ -129,6 +131,7 @@
     } catch (error) { if (data.state === 'complete') throw error; return; }
     $('review').hidden = false; $('title').textContent = report.module.name;
     $('counts').textContent = Object.entries(report.counts).map(([key, value]) => key.replaceAll('_', ' ') + ': ' + value).join(' · ');
+    $('counts').textContent += ' · Selected for AI: ' + review.npcs.filter(n => n.enabled).length + ' · Excluded: ' + review.npcs.filter(n => !n.enabled).length;
     $('story').textContent = report.story.overview;
     $('dependencies').textContent = JSON.stringify(report.dependencies, null, 2);
     $('quests').replaceChildren();
@@ -151,7 +154,7 @@
   }
   $('import').onclick = () => task(async () => {
     if (dirty && !confirm('Discard unsaved review changes and start another import?')) return;
-    const config = Object.fromEntries(['game_root', 'user_dir', 'content_root', 'source_dir', 'area_scope', 'blueprint_scope'].map(key => [key, $(key).value.trim()]));
+    const config = Object.fromEntries(['game_root', 'user_dir', 'content_root', 'source_dir', 'area_scope', 'blueprint_scope', 'npc_filter'].map(key => [key, $(key).value.trim()]));
     const file = $('file').files[0]; let data;
     if (file) {
       if (file.size > 1024 ** 3) throw Error('Choose a module smaller than 1 GB for this milestone.');

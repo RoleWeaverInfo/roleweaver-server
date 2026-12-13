@@ -146,6 +146,7 @@ class ModuleImports:
                         "analysis_bundle_root",
                         "area_scope",
                         "blueprint_scope",
+                        "npc_filter",
                     )
                     if settings.get(key)
                 }
@@ -174,6 +175,7 @@ class ModuleImports:
                 "analysis_bundle_root",
                 "area_scope",
                 "blueprint_scope",
+                "npc_filter",
             )
             if isinstance(body.get(key), str) and body[key]
         }
@@ -318,6 +320,10 @@ class ModuleImports:
                     review["default_mode"] if row["mode"] == "inherit" else row["mode"]
                 )
                 previous = registry.get(row["id"])
+                # Keep a disabled policy for previously converted characters,
+                # but do not fill the runtime registry with untouched monsters.
+                if not row["enabled"] and not previous:
+                    continue
                 if previous and previous["build"] != review["module_sha256"]:
                     raise ValueError("Profile identity belongs to another module")
                 if row["enabled"]:
