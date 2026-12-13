@@ -15,7 +15,12 @@ owned by the world.
    or enter its path on the server. Optional paths identify the NWN installation,
    NWN user/HAK folder and a folder of NWScript `.nss` files. A browser upload
    transfers the module; optional resource paths refer to the server computer.
-2. Select **Import and review**. Progress reports resource reading and script
+2. Choose **Characters to convert**. The dashboard defaults to NPCs with authored
+   dialogue who are not hostile to the player faction. Marked random spawns and
+   unknown faction relationships are excluded, with reasons shown in the review.
+   **Review all characters individually** retains the broader selection workflow.
+   Normal civilian respawns can still qualify. Then select **Import and review**.
+   Progress reports resource reading and script
    analysis. You can leave the panel and return. Completed reviews survive a
    restart; interrupted analysis can be retried. A second import/export waits for
    the current job to finish. Analysis makes no provider requests.
@@ -33,6 +38,28 @@ evidence, but this milestone only patches creatures and dialogues embedded in th
 module. External dialogues/blueprints and existing Role Weaver bindings are
 flagged for manual integration. Override precedence, NWSync, external databases,
 custom spawn frameworks and NWNX-dependent state are not simulated.
+
+The dialogue filter uses the module's faction standings toward players and its
+random spawn markers. It also skips the generic labels **Random Creature Spawn**,
+**Mustard Jelly** and **Zombie**, including numbered variants. A named character
+such as **Zombie Hunter** can still qualify. For exceptions, start a fresh import
+with **Review all characters individually** and check the selection before applying.
+Runtime checks still respect changes in hostility during play.
+
+Excluded characters and their spawned copies leave the dashboard roster.
+Their saved profiles and memories remain in backups. In **Module Conversion**,
+choose **Show excluded characters and why they were skipped** to inspect them.
+Reviews created before the selection filter respect current exclusions for the
+same source module, even if a previous pilot had those characters checked.
+Rebuild from the original module to remove their AI wrappers from the exported
+copy. Custom merchants retain their native shop choices when automatic store
+integration cannot establish the correct stock or transaction rules.
+
+The local Frozen North build tool accepts `--scope world` with
+`--npc-filter dialogue_nonhostile` to review the full module, including its supplied templates.
+It preserves native resources and repairs eligible database-respawned residents
+near players. Frozen North content is supplied separately by the administrator;
+no module, seed database or third-party dialogue is included with the Addon.
 
 ## Three conversation modes
 

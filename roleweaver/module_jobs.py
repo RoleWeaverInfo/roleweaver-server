@@ -74,7 +74,39 @@ class ModuleImports:
         return path
 
     def read(self, ident, name):
-        return json.loads((self.folder(ident) / name).read_text(encoding="utf-8"))
+        data = json.loads((self.folder(ident) / name).read_text(encoding="utf-8"))
+        if name == "review.json" and "npc_filter" not in data:
+            self._respect_legacy_exclusions(data)
+        return data
+
+    def _respect_legacy_exclusions(self, review):
+        """A pre-filter pilot must not silently undo a later filtered conversion."""
+        registry = self.registry
+        for row in review["npcs"]:
+            policy = registry.get(row["id"])
+            if (
+                policy
+                and not policy["enabled"]
+                and policy["build"] == review["module_sha256"]
+            ):
+                row.update(
+                    enabled=False,
+                    mode="original",
+                    eligibility=dict(
+                        eligible=False,
+                        reasons=[
+                            "Excluded by the current conversion. Import again to review this selection."
+                        ],
+                    ),
+                )
+
+    def excluded(self, npc):
+        """Recognize retained profiles even after a spawned instance disconnects."""
+        parent = self.app.states.get(npc, {}).get("import_profile") or npc
+        if parent == npc and re.fullmatch(r"mi_[0-9a-f]{8}_[0-9]{1,10}", npc):
+            parent = npc.rsplit("_", 1)[0]
+        policy = self.registry.get(parent)
+        return bool(policy and not policy["enabled"])
 
     def status(self, ident):
         with self.lock:
@@ -146,6 +178,7 @@ class ModuleImports:
                         "analysis_bundle_root",
                         "area_scope",
                         "blueprint_scope",
+                        "npc_filter",
                     )
                     if settings.get(key)
                 }
@@ -174,6 +207,7 @@ class ModuleImports:
                 "analysis_bundle_root",
                 "area_scope",
                 "blueprint_scope",
+                "npc_filter",
             )
             if isinstance(body.get(key), str) and body[key]
         }
@@ -300,6 +334,9 @@ class ModuleImports:
         with self.app.lock:
             if self.app.restoring:
                 raise ValueError("Wait for database recovery before applying profiles")
+            if "npc_filter" not in review:
+                # The active conversion may have changed while the review loaded.
+                self._respect_legacy_exclusions(review)
             registry = copy.deepcopy(self.registry)
             existing_profiles = {p["id"]: p for p in self.app.store.list_npcs()}
             prepared = []
@@ -318,6 +355,10 @@ class ModuleImports:
                     review["default_mode"] if row["mode"] == "inherit" else row["mode"]
                 )
                 previous = registry.get(row["id"])
+                # Keep a disabled policy for previously converted characters,
+                # but do not fill the runtime registry with untouched monsters.
+                if not row["enabled"] and not previous:
+                    continue
                 if previous and previous["build"] != review["module_sha256"]:
                     raise ValueError("Profile identity belongs to another module")
                 if row["enabled"]:
@@ -340,7 +381,8 @@ class ModuleImports:
                     revision=secrets.token_hex(12),
                     conversation=row["conversation"],
                     template=row["kind"] == "blueprint"
-                    or row.get("spawn_instances", False),
+                    or row.get("spawn_instances", False)
+                    or bool(not row["enabled"] and previous and previous["template"]),
                     merchant=row.get("merchant", {}).get("settings"),
                     areas=(
                         [
@@ -482,8 +524,10 @@ class ModuleImports:
     def allows(self, npc):
         state = self.app.states.get(npc, {})
         parent = state.get("import_profile")
+        if not parent:
+            return not self.excluded(npc)
         policy = self.registry.get(parent)
-        return not parent or bool(
+        return bool(
             state.get("import_verified")
             and policy
             and policy["enabled"]

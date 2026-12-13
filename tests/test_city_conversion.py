@@ -16,6 +16,7 @@ from tools.frozen_north_city import (
     selected_areas,
     city_profile,
     prepare_external_dialogues,
+    review_merchant,
 )
 from tests import test_module_import
 
@@ -40,6 +41,10 @@ class CityConversionTests(unittest.TestCase):
             self.assertEqual(
                 selected_areas(res, "city"), ("core", "nw_sgate", "sewers_north")
             )
+            self.assertEqual(
+                set(selected_areas(res, "world")),
+                {ref for ref, kind in entries if kind == 2012},
+            )
 
     def test_profiles_use_own_introduction_and_keep_quest_actions_out_of_lore(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -55,6 +60,27 @@ class CityConversionTests(unittest.TestCase):
             animal = copy.deepcopy(review["npcs"][1])
             city_profile(animal, dict(nodes[1], Race=8), res, "Neverwinter")
             self.assertIn("nonverbal", animal["profile"]["voice"])
+            city_profile(review["npcs"][1], nodes[1], res, "Luskan", world=True)
+            self.assertIn("Luskan", review["npcs"][1]["profile"]["lore"])
+            self.assertNotIn("quarantine", review["npcs"][1]["profile"]["lore"])
+
+    def test_custom_shop_and_empty_dialogue_keep_native_behaviour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = Path(tmp) / "world.mod"
+            test_module_import.fixture(mod)
+            report, review, _ = analyse(mod, {})
+            res = Resources(mod, {})
+            row = review["npcs"][1]
+            node = {
+                "VarTable": [{"Name": "merchant", "Type": 3, "Value": "custom_shop"}]
+            }
+            self.assertFalse(review_merchant(row, node, res, report))
+            self.assertFalse(row["merchant"]["verified"])
+            self.assertIn("Custom shop", row["merchant"]["note"])
+            blank = dict(npcs=[dict(conversation="", issues=[], enabled=True)])
+            config = {}
+            prepare_external_dialogues(blank, res, config)
+            self.assertEqual(config["reviewed_external_dialogues"], {})
 
     def test_external_dialogue_is_checksum_pinned_on_export_and_retry(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -321,6 +322,17 @@ class ImportTests(unittest.TestCase):
         for key, raw in self.entries.items():
             if key[1] in (2009, 2010, 2012, 2014, 2056):
                 self.assertEqual(exported.get(*key), raw)
+
+    def test_compiler_failure_does_not_publish_partial_module(self):
+        _, review, _ = analyse(self.source, {})
+        bundle = self.root / "failed_compile"
+        export_bundle(self.source, review, {}, bundle)
+        failure = subprocess.CalledProcessError(1, "compiler", stderr=b"bad include")
+        with patch("roleweaver.module_export.subprocess.run", side_effect=failure):
+            with self.assertRaisesRegex(ValueError, "bad include"):
+                compile_bundle(bundle, "compiler", self.root, self.root)
+        self.assertFalse((bundle / "ai_world.mod").exists())
+        self.assertFalse(json.loads((bundle / "manifest.json").read_text())["compiled"])
 
 
 class ImportRuntimeTests(unittest.TestCase):

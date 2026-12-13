@@ -86,6 +86,22 @@ class ModuleHTTPTests(unittest.TestCase):
             self.request("/api/module-import/status?id=../elsewhere")
         self.assertEqual(error.exception.code, 400)
 
+    def test_dialogue_filter_survives_upload_and_is_shown_in_review(self):
+        from tests.test_module_eligibility import filtered_fixture
+
+        source = self.root / "filtered.mod"
+        filtered_fixture(source)
+        self.start()
+        result = self.request(
+            "/api/module-import/upload?name=filtered.mod&npc_filter=dialogue_nonhostile",
+            source.read_bytes(),
+            content_type="application/octet-stream",
+        )
+        self.wait_for_import(result["id"])
+        review = self.request("/api/module-import/review?id=" + result["id"])
+        self.assertEqual(review["npc_filter"], "dialogue_nonhostile")
+        self.assertEqual(sum(row["enabled"] for row in review["npcs"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

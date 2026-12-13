@@ -77,7 +77,8 @@ function renderNpcRoster(s){
  const signature=JSON.stringify(entries);if(select.dataset.options!==signature){select.replaceChildren(...entries.map(([id,label])=>{const o=document.createElement('option');o.value=id;o.textContent=label;return o;}));select.dataset.options=signature;if(entries.some(e=>e[0]===old))select.value=old;}
  const query=$('npc-name-filter').value.toLocaleLowerCase(), area=select.value;
  const matches=s.npcs.filter(p=>{const a=npcAreas(p,s);return (!area||(area==='__unknown'?!a.length:a.some(x=>x.resref===area)))&&(p.name+' '+p.id).toLocaleLowerCase().includes(query);});
- $('npc-roster-count').textContent=matches.length+' of '+s.npcs.length+' profiles. Area is current when connected, otherwise imported assignment.';
+ const retained=s.excluded_profile_count||0;
+ $('npc-roster-count').textContent=matches.length+' of '+s.npcs.length+' profiles. Area is current when connected, otherwise imported assignment.'+(retained?' '+retained+' excluded profiles kept out of the roster. Review exclusions in Module Conversion.':'');
  const list=$('npcs'), sig=JSON.stringify(matches.map(p=>[p.id,p.name,!!s.states[p.id]?.connected]))+selected;
  if(list.dataset.rows!==sig){list.dataset.rows=sig;list.replaceChildren(...matches.map(p=>{const b=document.createElement('button');b.className='npc'+(p.id===selected?' active':'');b.textContent=p.name;b.title=s.states[p.id]?.connected?'Present in this area':'Imported assignment; current presence unconfirmed';b.onclick=()=>edit(p);return b;}));}
 }

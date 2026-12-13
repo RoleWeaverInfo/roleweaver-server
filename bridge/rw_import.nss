@@ -6,6 +6,7 @@ int RWImportBound(object npc){return RWSlotBind(npc);}
 int RWImportCanChat(object npc)
 {
     return GetLocalString(npc,"rw_import_profile")!=""
+        && !(GetLocalInt(npc,"rw_import_social") && (GetLocalInt(npc,"random_spawn") || (GetIsPC(GetPCSpeaker()) && GetIsEnemy(GetPCSpeaker(),npc))))
         && GetLocalString(npc,"rw_dialog_mode")!="original"
         && (GetLocalString(npc,"rw_id")=="" || GetLocalString(npc,"rw_mode")=="auto")
         && !GetIsDead(npc) && !GetIsDMPossessed(npc);
@@ -18,6 +19,7 @@ void RWImportNearby(){RWSlotNearby();}
 
 void RWImportStartAI(object pc, object npc)
 {
+    if(GetLocalInt(npc,"rw_import_social") && (GetLocalInt(npc,"random_spawn") || GetIsEnemy(pc,npc)))return;
     if(GetIsPC(pc) && RWImportCanChat(npc) && !RWImportBound(npc))
     {RWSlotEnqueue(pc,npc);return;}
     RWSlotCancel(pc);
@@ -34,6 +36,9 @@ void RWImportConversation(string original, string conversation)
     // Never bind NPC-to-NPC chatter or consume those world-owned events.
     if(!GetIsPC(pc) || GetListenPatternNumber()!=-1)
     {if(original!="" && original!="rw_talk")ExecuteScript(original,npc);return;}
+    if(GetLocalInt(npc,"rw_import_social") && (GetLocalInt(npc,"random_spawn") || GetIsEnemy(pc,npc)))
+    {if(original!="" && original!="rw_talk")ExecuteScript(original,npc);
+     else if(conversation!="")AssignCommand(npc,ActionStartConversation(pc,conversation));return;}
     RWImportBound(npc);
     SetLocalInt(npc,"rw_import_last",GetLocalInt(GetModule(),"rw_tick"));
     if(GetLocalString(npc,"rw_dialog_mode")=="ai" && GetLocalInt(npc,"rw_import_ai_safe") && RWImportCanChat(npc))
@@ -52,6 +57,7 @@ void RWImportConversation(string original, string conversation)
 
 void RWImportRemember(object pc, object npc, string node, string speaker, string text)
 {
+    if(GetLocalInt(npc,"rw_import_social") && (GetLocalInt(npc,"random_spawn") || GetIsEnemy(pc,npc)))return;
     if(!GetIsPC(pc) || GetIsDM(pc) || !RWImportBound(npc))return;
     object m=GetModule();
     SetLocalInt(npc,"rw_import_last",GetLocalInt(m,"rw_tick"));

@@ -1,6 +1,7 @@
 """Copy-on-convert resources; no native quest script is replaced or recompiled."""
 
 import copy
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -295,6 +296,8 @@ def export_bundle(source, review, config, output, progress=lambda text: None):
             set_local(fields, name, value)
         set_local(fields, "rw_import_template", int(row["kind"] == "blueprint"), 1)
         set_local(fields, "rw_import_ai_safe", int(not row["ai_only_blockers"]), 1)
+        if row.get("eligibility", {}).get("rule") == "dialogue_nonhostile":
+            set_local(fields, "rw_import_social", 1, 1)
         merchant = row.get("merchant", {}).get("settings", {})
         if merchant.get("enabled"):
             set_local(fields, "rw_native_store", merchant["tag"])
@@ -419,12 +422,15 @@ def compile_bundle(folder, compiler, runtime, includes, progress=lambda text: No
         hashlib.sha256(p.read_bytes()).hexdigest() != expected[p.stem] for p in sources
     ):
         raise ValueError("Generated wrappers changed; export the saved review again")
-    for index, file in enumerate(sources):
-        progress(f"Compiling wrapper {index + 1}/{len(sources)}: {file.stem}")
+    for file in sources:
         if not RESREF.fullmatch(file.stem):
             raise ValueError("Invalid wrapper filename")
         if any((file.stem, kind) in original.index for kind in (2009, 2010)):
             raise ValueError("Wrapper would replace an original script: " + file.stem)
+
+    def compile_one(file):
+        # Each compiler writes only its own uniquely named wrapper. Includes and
+        # original module resources are shared read-only.
         try:
             subprocess.run(
                 [
@@ -449,8 +455,20 @@ def compile_bundle(folder, compiler, runtime, includes, progress=lambda text: No
         compiled = file.with_suffix(".ncs").read_bytes()
         if not compiled.startswith(b"NCS V1.0"):
             raise ValueError("Compiler produced invalid bytecode")
-        changes[file.stem, 2009] = file.read_bytes()
-        changes[file.stem, 2010] = compiled
+        return file, file.read_bytes(), compiled
+
+    # Bound both active compiler processes and queued work for large PW imports.
+    # Collect on this thread so progress callbacks and archive writes stay serial.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        completed = 0
+        for offset in range(0, len(sources), 16):
+            for file, source_bytes, compiled in pool.map(
+                compile_one, sources[offset : offset + 16]
+            ):
+                completed += 1
+                changes[file.stem, 2009] = source_bytes
+                changes[file.stem, 2010] = compiled
+                progress(f"Compiled wrapper {completed}/{len(sources)}: {file.stem}")
     target = folder / "ai_world.mod"
     pack(source, target, changes)
     before, after = Archive(source), Archive(target)
