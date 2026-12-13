@@ -1,7 +1,7 @@
 """Low-frequency village routines. No background LLM planning or durable jobs.
 
 Saved home anchors the leash across restarts; player/DM activity wins. Social
-visits reuse the guarded two-turn check-in system and its request limits.
+visits reuse the guarded check-in system and its request limits.
 """
 
 import random

@@ -92,19 +92,22 @@ def relationship(store, actor, peer, scope):
     )
 
 
-def prompt(info, current_story, turn):
-    if turn:
-        return "Answer your travelling companion's last remark naturally. Add a brief thought, practical suggestion or gentle humour grounded in your own personality and the current observations. Do not change the subject into a generic greeting. One spoken sentence, at most 20 words."
+def topic_hint(info, current_story):
     topics = ["surroundings", "background"]
     if any(not q["completed"] for q in current_story["quests"]):
         topics.insert(0, "quest")
     topic = topics[info["remembered_exchanges"] % len(topics)]
-    instruction = {
+    return {
         "quest": "Discuss one current concern or possible next step from the shared player's reached journal. Speak as a companion, not a quest log. Suggest, wonder or ask for your partner's opinion, without assuming any future outcome.",
         "surroundings": "Comment on one detail you can currently see, the place you are travelling through or a companion's observable condition. Use the fresh perception snapshot. Do not invent weather, sounds, dangers, hidden rooms or encounters.",
         "background": "Ask about your companion's interests or background, or share a small non-secret detail of your own established personal background or preferences. Your own profile is not permission to reveal future quest information. Let the other character answer for themselves. Do not invent biography when none is supplied.",
     }[topic]
+
+
+def prompt(info, current_story, turn):
+    if turn:
+        return "Answer your travelling companion's last remark naturally. Add a brief thought, practical suggestion or gentle humour grounded in your own personality and the current observations. Do not change the subject into a generic greeting. One spoken sentence, at most 20 words."
     return (
-        instruction
+        topic_hint(info, current_story)
         + " Build naturally on prior shared conversation and vary the subject. One spoken sentence, ideally 8–15 words and at most 20."
     )

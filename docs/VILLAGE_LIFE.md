@@ -2,7 +2,7 @@
 
 For noticeable ambience during short visits, choose **Lively** under **Controlled
 Actions → Village Life by area** and raise that area's hourly cap as needed (up to
-150). Nearby residents can exchange two short lines without first walking. The first
+150). Nearby residents can chat without first walking. The first
 attempt is scheduled 2–3 seconds after eligible NPCs are connected, followed by an
 area-wide pause of at least 18 seconds. There is one ambient exchange at a time,
 at least 4 seconds between starts across areas, and at most 300 attempts per hour
@@ -17,6 +17,17 @@ partners are preferred. Travelling and slot rotation do not reset these timers.
 Player-requested exchanges use their existing rules. These are minimum delays;
 enrollment, provider latency and
 request budgets can make exchanges less frequent.
+
+Most conversations last two short lines. After the second line, the opener has
+a one-in-five chance to add a closing remark if no player or familiar is waiting
+and the request budget can still cover another pair. This costs one extra dialogue
+turn. A third line never starts another exchange or resets the timers.
+
+Residents can pick up a detail from their last ten delivered lines together.
+They can recognize a name after an introduction or repeated two-way conversation.
+Before then, a gesture such as `*smiles at Bim*` can show who is listening.
+The service reuses saved dialogue and needs no separate AI call to track familiarity.
+Private party discussions stay with that player's party.
 
 The dashboard also offers [area activity controls](PW-NPC-IMPROVEMENTS.md#village-life),
 including quiet pacing, conversation caps and optional setup for converted NPCs.
@@ -47,8 +58,8 @@ uses normal game pathfinding, never teleportation. Failed activities back off.
 Greetings are nonverbal waves, not LLM requests. Each NPC waits at least five
 minutes between attempts, and each player has a two-minute village-wide greeting
 cooldown. Visits require the existing Nearby talk/receive permissions and use the
-existing bounded two-turn AI check-ins. Those conversations can incur LLM usage;
-movement, resting and waves do not. Disable visits for a routine with no LLM calls.
+same short exchanges. Conversations can incur LLM usage. Movement, resting and
+waves do not. Disable visits for a routine with no LLM calls.
 Chairs require the existing approved chair tags; otherwise resting means standing.
 
 Player conversations, DM possession, pause mode, combat, patrol duties and
@@ -68,12 +79,11 @@ backs off before retrying. Home locations must be near the NPC when enabling.
 Testing pace uses 5-second activity intervals and a 20-second visit cooldown,
 favouring available visits between walks. An idle recipient waits for an
 approaching NPC visitor rather than wandering away. Conversations remain limited
-to two turns and subject to the existing request budget and player interruptions.
+to three lines and subject to the existing request budget and player interruptions.
 Testing increases LLM usage; use the slower paces for normal play.
 
 Village social visits may discuss interests, opinions and information from permitted
-lore and memories, rather than only greetings or reports. They remain two turns.
-Five-second Testing pauses start after an action completes; movement and LLM
+lore and memories. Five-second Testing pauses start after an action completes. Movement and LLM
 response time are additional. Failed actions retain a longer retry backoff.
 
 Recruited party members can also exchange stationary remarks in opted-in areas.
