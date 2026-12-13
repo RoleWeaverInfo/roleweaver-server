@@ -134,11 +134,11 @@ def configure(world):
         port = ui.ask("Dashboard TCP port", defaults["dashboard_port"], ui.port)
         redis = ui.ask("Local Redis TCP port", defaults["redis_port"], ui.port)
         prefix = ui.ask("Unique Redis prefix", defaults["redis_prefix"])
-    selected = dict.fromkeys(profiles.FEATURES, False)
+    selected = profiles.default_features()
     selected.update(previous["features"] if previous else {})
     if live and not previous:
         selected.update(
-            companions=bool(live.get("companions_enabled")),
+            companions=live.get("companions_enabled", True) is True,
             dm_spawn=bool(live.get("allow_dm_spawn")),
             persistent_spawn=bool(live.get("allow_persistent_spawn")),
             guardrails=bool(live.get("guardrails_ai")),

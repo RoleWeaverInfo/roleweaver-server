@@ -91,7 +91,7 @@ def install(args):
             redis_port=args.redis_port,
             web_port=args.port,
             placement_owner="world",
-            companions_enabled=bool(getattr(args, "enable_companions", False)),
+            companions_enabled=bool(getattr(args, "enable_companions", True)),
             allow_dm_spawn=bool(getattr(args, "enable_dm_spawn", False)),
             allow_persistent_spawn=bool(
                 getattr(args, "enable_persistent_spawn", False)
@@ -208,7 +208,11 @@ def main():
     parser.add_argument("--port", type=int, default=8741)
     parser.add_argument("--redis-port", type=int, default=6379)
     parser.add_argument("--redis-prefix")
-    parser.add_argument("--enable-companions", action="store_true")
+    companions = parser.add_mutually_exclusive_group()
+    companions.add_argument("--enable-companions", action="store_true", default=True)
+    companions.add_argument(
+        "--disable-companions", action="store_false", dest="enable_companions"
+    )
     parser.add_argument("--enable-dm-spawn", action="store_true")
     parser.add_argument("--enable-persistent-spawn", action="store_true")
     parser.add_argument("--guardrails", action="store_true")

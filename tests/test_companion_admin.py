@@ -230,7 +230,7 @@ class CompanionAdminHTTPTests(unittest.TestCase):
             b"companion personalities".lower(), self.request("/companions.js").lower()
         )
         data = self.request("/api/companions")
-        self.assertFalse(data["enabled"])
+        self.assertTrue(data["enabled"])
         row = data["companions"][0]
         body = dict(
             npc=npc,
@@ -245,13 +245,14 @@ class CompanionAdminHTTPTests(unittest.TestCase):
             self.request("/api/companion-profile", body)
         self.assertEqual(exc.exception.code, 400)
         for route, body in [
-            ("/api/companion-settings", dict(enabled=True)),
+            ("/api/companion-settings", dict(enabled=False)),
             ("/api/companion-profile", body),
         ]:
             with self.assertRaises(HTTPError) as exc:
                 self.request(route, body, origin="https://outside.invalid")
             self.assertEqual(exc.exception.code, 403)
-        self.request("/api/companion-settings", dict(enabled=True))
+        self.assertTrue(self.request("/api/companions")["enabled"])
+        self.request("/api/companion-settings", dict(enabled=False))
         self.halt()
         self.start()
-        self.assertTrue(self.request("/api/companions")["enabled"])
+        self.assertFalse(self.request("/api/companions")["enabled"])

@@ -273,9 +273,13 @@ def apply(p, update=False):
                 p["redis_port"],
                 "--redis-prefix",
                 p["redis_prefix"],
+                (
+                    "--enable-companions"
+                    if p["features"]["companions"]
+                    else "--disable-companions"
+                ),
             ]
             for key, flag in (
-                ("companions", "--enable-companions"),
                 ("dm_spawn", "--enable-dm-spawn"),
                 ("persistent_spawn", "--enable-persistent-spawn"),
                 ("guardrails", "--guardrails"),

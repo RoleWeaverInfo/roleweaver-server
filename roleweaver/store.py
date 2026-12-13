@@ -82,6 +82,10 @@ class Store:
             with self.db:
                 self.db.execute("INSERT INTO metadata VALUES ('initialized')")
 
+    def profile_count(self):
+        with self.lock:
+            return self.db.execute("SELECT COUNT(*) FROM npcs").fetchone()[0]
+
     def list_npcs(self):
         with self.lock:
             return [

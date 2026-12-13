@@ -73,7 +73,7 @@ To choose a private DM password instead, edit `dm_password` in
 In **LLM Settings**, select your provider/model, enter a key or local endpoint,
 test and save. Until configured, responses use offline mode.
 Companion AI is enabled by default in new demos. Summon a familiar normally, then
-use `/rw companion on` in Talk to activate its AI. Administrators can manage the
+address it by name in Talk. Use `/rw companion settings` for controls. Administrators can manage the
 service in the dashboard's **Companions** panel.
 
 The **Translations** service is also enabled by default in new demos; each player

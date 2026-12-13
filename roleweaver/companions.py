@@ -25,6 +25,7 @@ from . import (
     story,
 )
 from .store import DEFAULT_NPC
+from .module_limits import MAX_STORED_PROFILES
 from .companion_visits import CompanionVisitService, policy as visit_policy
 from .companion_admin import CompanionAdminService, settings as admin_settings
 from .companion_templates import GUIDANCE
@@ -172,11 +173,26 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
             and time.monotonic() - state.get("seen", 0) < 4
             and event.get("_generation") == self.companion_generation
             and state.get("active") == 1
+            and state.get("opted_in", 1) == 1
             and all(
                 state.get(k) == event.get(k)
                 for k in ("session", "token", "sequence", "owner", "object")
             )
         )
+
+    def _new_familiar_profile(self, npc, event):
+        # Called under the service lock. A familiar uses profile storage, never
+        # a world NPC slot. Don't deserialize a whole PW to check capacity.
+        if self.store.profile_count() >= MAX_STORED_PROFILES:
+            return None
+        name = event.get("name", "Familiar")
+        if not isinstance(name, str):
+            return None
+        profile = self.store.save(
+            make_profile(npc, dict(event, name=name.strip()), self.companion_templates)
+        )
+        self.remember_companion_owner(npc, event)
+        return profile
 
     def companion_event(self, event):
         with self.lock:
@@ -227,14 +243,23 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
             event = dict(event, _generation=self.companion_generation, seen=now)
             self.companion_states[npc] = dict(event, seen=now)
             try:
-                self.store.get(npc)
+                profile = self.store.get(npc)
             except ValueError:
-                pass
+                profile = None
             else:
                 self.remember_companion_owner(npc, event)
-            if event["kind"] != "companion_chat" or not self.companion_valid(
-                npc, event
-            ):
+            if not self.companion_valid(npc, event):
+                return
+            if event["kind"] == "companion_state":
+                # The game reports ready only after checking the owner and
+                # loading preferences. A summon never starts a model request.
+                if (
+                    profile is None
+                    and event["session"] == self.world_session
+                    and event.get("opted_in") == 1
+                    and event["creature"].startswith("familiar:")
+                ):
+                    self._new_familiar_profile(npc, event)
                 return
             if event.get("guest") == 1 and (
                 self.config.get("companion_public_conversations", True) is not True
@@ -263,15 +288,11 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                 + str(event["sequence"])
             ):
                 return
-            try:
-                profile = self.store.get(npc)
-            except ValueError:
-                # Remains an ordinary backed-up profile, but never binds a world NPC slot.
-                if len(self.store.list_npcs()) >= 1000:
+            if profile is None:
+                # Older bridges and a first message arriving before the state.
+                profile = self._new_familiar_profile(npc, event)
+                if profile is None:
                     return
-                self.store.save(make_profile(npc, event, self.companion_templates))
-                profile = self.store.get(npc)
-                self.remember_companion_owner(npc, event)
             if profile.get("guidance") == LEGACY_GUIDANCE:
                 profile = dict(profile, guidance=GUIDANCE)
                 self.store.save(profile)

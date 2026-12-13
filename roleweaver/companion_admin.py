@@ -50,7 +50,7 @@ class CompanionAdminService:
     def companions_enabled(self):
         saved = self.companion_admin["enabled"]
         return (
-            bool(self.config.get("companions_enabled", False))
+            self.config.get("companions_enabled", True) is True
             if saved is None
             else saved
         )
