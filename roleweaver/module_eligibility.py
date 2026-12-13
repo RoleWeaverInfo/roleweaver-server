@@ -1,8 +1,13 @@
 """Conservative, read-only NPC selection. Native scripts remain authoritative."""
 
+import re
+
 from .module_reader.analysis_formats import gff
 
 FILTERS = ("all", "dialogue_nonhostile")
+GENERIC_CREATURE = re.compile(
+    r"(?:random creature spawn|mustard jelly|zombie)(?:\s+\d+)?"
+)
 
 
 class Eligibility:
@@ -23,7 +28,7 @@ class Eligibility:
                 if row.get("FactionID1") == 0 and "FactionID2" in row
             }
 
-    def classify(self, node, conversation):
+    def classify(self, node, conversation, name=""):
         faction = node.get("FactionID")
         reputation = self.reputations.get(faction)
         if not self.factions and faction in (1, 2, 3, 4):
@@ -39,6 +44,10 @@ class Eligibility:
             reasons.append("Hostile to the player faction by default")
         if variables.get("random_spawn"):
             reasons.append("Marked as a random spawn")
+        # Some spawn placeholders use a civilian faction and generic dialogue.
+        # Match the original label exactly so e.g. 'Zombie Hunter' still qualifies.
+        if GENERIC_CREATURE.fullmatch(" ".join(name.casefold().split())):
+            reasons.append("Generic monster or spawn placeholder name")
         return dict(
             rule=self.rule,
             eligible=self.rule == "all" or not reasons,

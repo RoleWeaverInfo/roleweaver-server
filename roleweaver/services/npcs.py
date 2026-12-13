@@ -17,6 +17,8 @@ class NPCService:
         if mode not in ("auto", "paused", "dm"):
             raise ValueError("Invalid control mode")
         with self.lock:
+            if mode == "auto" and self.module_imports.excluded(npc):
+                raise ValueError("This NPC is excluded from the current conversion")
             self.generations[npc] = self.generations.get(npc, 0) + 1
             return self.command(npc, "mode", mode=mode)
 
@@ -66,6 +68,8 @@ class NPCService:
         with self.lock:
             if self.restoring or not self.config.get("allow_dm_spawn", False):
                 raise ValueError("DM spawning is disabled")
+            if self.module_imports.excluded(npc):
+                raise ValueError("This NPC is excluded from the current conversion")
             if persistence not in ("temporary", "persistent"):
                 raise ValueError("Choose temporary or persistent")
             if persistence == "persistent" and not self.config.get(
@@ -256,6 +260,7 @@ class NPCService:
                 state = self.states.get(npc, {})
                 if (
                     not state
+                    or (mode == "auto" and self.module_imports.excluded(npc))
                     or time.monotonic() - state["seen"] >= 3
                     or state.get("possessed")
                     or state.get("mode") == "dm"

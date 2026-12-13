@@ -3,13 +3,15 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from types import SimpleNamespace
+import time
+from unittest.mock import patch
 
 from roleweaver.module_import import analyse, validate_review
 from roleweaver.module_export import export_bundle
 from roleweaver.module_reader.analysis_formats import Archive, gff
 from roleweaver.module_reader.gff_writer import read, write
 from roleweaver.module_eligibility import Eligibility
+from roleweaver.module_reader.analysis import Resources
 from roleweaver.service import Service
 from roleweaver.module_jobs import write_json
 from tests.test_module_import import fixture, archive
@@ -76,6 +78,91 @@ def filtered_fixture(path):
 
 
 class ModuleEligibilityTests(unittest.TestCase):
+    def test_generic_names_do_not_hide_named_story_characters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            module = Path(directory) / "world.mod"
+            filtered_fixture(module)
+            resources = Resources(module, {})
+            policy = Eligibility(resources, "dialogue_nonhostile")
+            node = {"FactionID": 2}
+            for name in (
+                "Random Creature Spawn",
+                " RANDOM  creature Spawn 9 ",
+                "Mustard Jelly",
+                "Zombie",
+            ):
+                result = policy.classify(node, "small_talk", name)
+                self.assertFalse(result["eligible"], name)
+                self.assertIn("Generic monster", result["reasons"][0])
+                self.assertTrue(
+                    Eligibility(resources, "all").classify(node, "small_talk", name)[
+                        "eligible"
+                    ]
+                )
+            for name in ("Zombie Hunter", "Captain Zombie", "Bim", "Militia Guard"):
+                self.assertTrue(
+                    policy.classify(node, "small_talk", name)["eligible"], name
+                )
+
+    def test_filtered_conversion_retires_old_reviews_and_spawned_profiles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "world.mod"
+            filtered_fixture(source)
+            _, pilot, _ = analyse(source, {})
+            pilot.pop("npc_filter")
+            for row in pilot["npcs"]:
+                row.pop("eligibility")
+                row["spawn_instances"] = True
+            _, world, _ = analyse(source, {"npc_filter": "dialogue_nonhostile"})
+            app = Service(root / "data", {"provider": "offline"})
+            try:
+                jobs = app.module_imports
+                old_id, new_id = "b" * 24, "c" * 24
+                for ident, review in ((old_id, pilot), (new_id, world)):
+                    folder = jobs.root / ident
+                    folder.mkdir()
+                    write_json(folder / "status.json", {"state": "complete"})
+                    write_json(folder / "review.json", review)
+                    jobs.apply(ident, review["revision"])
+                retired = pilot["npcs"][2]["id"]
+                clone = retired + "_721"
+                app.save_profile(dict(app.store.get(retired), id=clone))
+                app.store.add_memory(clone, "player", "Older conversation")
+                snapshot = app.snapshot()
+                self.assertEqual(snapshot["excluded_profile_count"], 5)
+                self.assertNotIn(retired, snapshot["npc_areas"])
+                self.assertNotIn(clone, snapshot["diagnostics"])
+                self.assertIn(pilot["npcs"][0]["id"], snapshot["npc_areas"])
+                self.assertEqual(
+                    app.store.memories(clone)[0]["text"], "Older conversation"
+                )
+                self.assertTrue(
+                    any(p["id"] == clone for p in app.backup_data()["npcs"])
+                )
+
+                # An earlier review opened before the filter was applied cannot
+                # re-enable excluded profiles by saving stale checkboxes.
+                with self.assertRaisesRegex(ValueError, "excluded"):
+                    jobs.save(old_id, pilot)
+                reopened = jobs.read(old_id, "review.json")
+                self.assertFalse(reopened["npcs"][2]["enabled"])
+                self.assertEqual(
+                    jobs.apply(old_id, reopened["revision"])["profiles"], 2
+                )
+                self.assertFalse(jobs.registry[retired]["enabled"])
+                self.assertTrue(jobs.registry[retired]["template"])
+                app.states[clone] = dict(seen=time.monotonic(), mode="paused")
+                self.assertFalse(jobs.allows(clone))
+                with patch.object(app, "command") as command:
+                    self.assertIn(clone, app.control_all("auto")["skipped"])
+                    with self.assertRaisesRegex(ValueError, "excluded"):
+                        app.control(clone, "auto")
+                    command.assert_not_called()
+                self.assertNotIn(clone, app.snapshot()["states"])
+            finally:
+                app.close()
+
     def test_nonhostile_filter_uses_correct_faction_direction_and_spawn_flag(self):
         with tempfile.TemporaryDirectory() as directory:
             module = Path(directory) / "world.mod"

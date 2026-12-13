@@ -167,7 +167,7 @@ def analyse(path, config, progress=lambda text: None):
                 "Existing Role Weaver binding: review manually to avoid double integration"
             )
         conversation = char["conversation"]
-        eligibility = selector.classify(node, conversation)
+        eligibility = selector.classify(node, conversation, char["name"])
         doc = {}
         if conversation:
             try:

@@ -7,7 +7,7 @@
     <label for="mi-file">Upload an extracted .mod file (up to 1 GB)</label><input id="mi-file" type="file" accept=".mod">
     <label for="mi-path">Or a module path on the Server Addon computer</label><input id="mi-path" placeholder="/srv/nwn/modules/my_world.mod">
     <label for="mi-npc_filter">Characters to convert</label><select id="mi-npc_filter"><option value="dialogue_nonhostile">NPCs with dialogue who are not hostile by default</option><option value="all">Review all characters individually</option></select>
-    <p>The dialogue filter leaves hostile creatures, marked random spawns and characters without authored dialogue under native control. Unknown factions need review. Ordinary civilian respawns remain eligible; scripts can still change attitudes during play.</p>
+    <p>The dialogue filter skips hostile creatures, marked random spawns, generic spawn and monster names, and characters without authored dialogue. Unknown factions need review. Ordinary civilian respawns remain eligible.</p>
     <details><summary>Optional resources and NWScript source</summary>
       <p>These paths are on the Server Addon computer, including when you use a remote browser. Supplied .nss files are review evidence; they do not replace compiled scripts.</p>
       <label for="mi-game_root">NWN installation folder</label><input id="mi-game_root">
@@ -31,6 +31,7 @@
     <label for="mi-default">Default conversation mode for this imported world</label><select id="mi-default"><option value="both">Both original dialogue and AI</option><option value="original">Original dialogue only</option><option value="ai">AI conversations only (compatible characters)</option></select>
     <p>AI-only is blocked where it would bypass conditions, quest actions or custom dialogue handlers. Select Both for those characters. Mode changes preserve memories and quest progress.</p>
     <label for="mi-filter">Find a character</label><input id="mi-filter" type="search" placeholder="Name, area or blueprint">
+    <label><input id="mi-show-excluded" type="checkbox" style="width:auto"> Show excluded characters and why they were skipped</label>
     <label for="mi-npc">Character</label><select id="mi-npc"></select>
     <div id="mi-character" hidden>
       <p id="mi-source" class="muted"></p>
@@ -95,23 +96,34 @@
       $('download').textContent = (data.compiled ? 'Download compiled conversion' : 'Download review bundle (requires compilation)') + ' · review ' + data.exported_revision;
     }
   }
+  const excluded = row => row.eligibility?.eligible === false || row.issues.length > 0;
+  function counts() {
+    const included = review.npcs.filter(n => n.enabled).length;
+    const ai = review.npcs.filter(n => n.enabled && (n.mode === 'inherit' ? review.default_mode : n.mode) !== 'original').length;
+    $('counts').textContent = Object.entries(report.counts).map(([key, value]) => key.replaceAll('_', ' ') + ': ' + value).join(' · ') +
+      ' · Selected for AI: ' + ai + ' · Original dialogue only: ' + (included - ai) + ' · Excluded: ' + (review.npcs.length - included);
+  }
   function characters() {
     const old = $('npc').value, needle = $('filter').value.toLowerCase();
-    $('npc').replaceChildren();
-    for (const row of review.npcs.filter(r => (r.name + ' ' + r.source).toLowerCase().includes(needle))) $('npc').add(new Option(row.name + ' · ' + row.kind, row.id));
-    if ([...$('npc').options].some(o => o.value === old)) $('npc').value = old;
+    const showExcluded = $('show-excluded').checked;
+    const matches = review.npcs.filter(r => (showExcluded || r.enabled) &&
+      [r.name, r.area, r.source].join(' ').toLowerCase().includes(needle));
+    $('npc').replaceChildren(...matches.map(row => new Option(row.name + ' · ' + row.kind +
+      (row.enabled ? '' : ' · Excluded'), row.id)));
+    if (matches.some(r => r.id === old)) $('npc').value = old;
     character();
   }
   function character() {
     const row = current(); $('character').hidden = !row;
     if (!row) return;
     $('source').textContent = row.source + ' · profile ' + row.id;
-    $('enabled').checked = row.enabled; $('enabled').disabled = !!row.issues.length || row.eligibility?.eligible === false;
-    $('mode').value = row.mode;
+    $('enabled').checked = row.enabled; $('enabled').disabled = excluded(row);
+    $('mode').disabled = !row.enabled;
+    $('mode').value = row.enabled ? row.mode : 'original';
     $('mode').querySelector('option[value="ai"]').disabled = !!row.ai_only_blockers.length;
     $('blockers').textContent = [...(row.eligibility?.eligible === false ? row.eligibility.reasons : []), ...row.issues, ...row.ai_only_blockers].join(' · ');
-    $('merchant').checked = !!row.merchant?.settings.enabled;
-    $('merchant').disabled = !row.merchant?.verified;
+    $('merchant').checked = row.enabled && !!row.merchant?.settings.enabled;
+    $('merchant').disabled = !row.enabled || !row.merchant?.verified;
     $('merchant-info').textContent = row.merchant ? row.merchant.note + (row.merchant.verified ? ' Store: ' + row.merchant.settings.tag + '. Native prices, buy/sell rules and quest scripts are preserved. Save and apply to update the running world; use the updated bridge when exporting.' : '') : 'Import the original module again to detect native merchants.';
     for (const field of fields) $('profile-' + field).value = row.profile[field];
     const dialogue = report.dialogues.find(d => d.id === row.conversation);
@@ -130,8 +142,8 @@
       [report, review] = result;
     } catch (error) { if (data.state === 'complete') throw error; return; }
     $('review').hidden = false; $('title').textContent = report.module.name;
-    $('counts').textContent = Object.entries(report.counts).map(([key, value]) => key.replaceAll('_', ' ') + ': ' + value).join(' · ');
-    $('counts').textContent += ' · Selected for AI: ' + review.npcs.filter(n => n.enabled).length + ' · Excluded: ' + review.npcs.filter(n => !n.enabled).length;
+    $('show-excluded').checked = !review.npcs.some(row => row.enabled);
+    counts();
     $('story').textContent = report.story.overview;
     $('dependencies').textContent = JSON.stringify(report.dependencies, null, 2);
     $('quests').replaceChildren();
@@ -169,10 +181,15 @@
   $('refresh').onclick = () => task(list);
   $('retry').onclick = () => task(async () => status(await request('/analyse', {id})));
   $('filter').oninput = characters; $('npc').onchange = character;
+  $('show-excluded').onchange = characters;
   $('merchant').onchange = () => { current().merchant.settings.enabled = $('merchant').checked; markDirty(); };
-  $('default').onchange = () => { review.default_mode = $('default').value; markDirty(); };
-  $('enabled').onchange = () => { current().enabled = $('enabled').checked; markDirty(); };
-  $('mode').onchange = () => { current().mode = $('mode').value; markDirty(); };
+  $('default').onchange = () => { review.default_mode = $('default').value; counts(); markDirty(); };
+  $('enabled').onchange = () => {
+    current().enabled = $('enabled').checked;
+    if (!current().enabled) $('show-excluded').checked = true;
+    characters(); counts(); markDirty();
+  };
+  $('mode').onchange = () => { current().mode = $('mode').value; counts(); markDirty(); };
   $('script').onchange = script;
   $('disassembly').onclick = () => task(async () => { const data = await request('/scripts?id=' + id); $('script-text').textContent = JSON.stringify(data[$('script').value] || {note:'No compiled disassembly available'}, null, 2); });
   $('save').onclick = () => task(async () => { review = await request('/save', {id, review}); dirty = false; $('dirty').textContent = 'Review saved.'; });

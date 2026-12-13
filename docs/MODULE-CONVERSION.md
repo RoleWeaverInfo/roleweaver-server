@@ -39,11 +39,18 @@ module. External dialogues/blueprints and existing Role Weaver bindings are
 flagged for manual integration. Override precedence, NWSync, external databases,
 custom spawn frameworks and NWNX-dependent state are not simulated.
 
-The dialogue filter uses the module's faction standings toward players, not
-creature names or appearance. A guard remains eligible until native gameplay makes
-them hostile. Runtime checks retain that authority; the filter does not rewrite
-combat, factions or quests. Previously applied characters that are now excluded
-are switched to original behaviour while their saved profiles and memories remain.
+The dialogue filter uses the module's faction standings toward players and its
+random spawn markers. It also skips the generic labels **Random Creature Spawn**,
+**Mustard Jelly** and **Zombie**, including numbered variants. A named character
+such as **Zombie Hunter** can still qualify. For exceptions, start a fresh import
+with **Review all characters individually** and check the selection before applying.
+Runtime checks still respect changes in hostility during play.
+
+Excluded characters and their spawned copies leave the dashboard roster.
+Their saved profiles and memories remain in backups. In **Module Conversion**,
+choose **Show excluded characters and why they were skipped** to inspect them.
+Reviews created before the selection filter respect current exclusions for the
+same source module, even if a previous pilot had those characters checked.
 Rebuild from the original module to remove their AI wrappers from the exported
 copy. Custom merchants retain their native shop choices when automatic store
 integration cannot establish the correct stock or transaction rules.

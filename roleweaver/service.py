@@ -259,6 +259,11 @@ class Service(
 
     def snapshot(self):
         with self.lock:
+            # Conversion retains excluded profiles and memories for backups.
+            # Keep them out of the dashboard's operational NPC lists.
+            imports = self.module_imports
+            saved = self.store.list_npcs()
+            profiles = [p for p in saved if not imports.excluded(p["id"])]
             states = {
                 k: dict(
                     v,
@@ -271,6 +276,7 @@ class Service(
                     ),
                 )
                 for k, v in self.states.items()
+                if not imports.excluded(k)
             }
             return {
                 "version": __version__,
@@ -288,18 +294,18 @@ class Service(
                     "world_name", self.config.get("world_id", "")
                 ),
                 "error": self.error,
-                "npcs": self.store.list_npcs(),
+                "npcs": profiles,
+                "excluded_profile_count": len(saved) - len(profiles),
                 "npc_areas": {
-                    p["id"]: self.module_imports.registry.get(
+                    p["id"]: imports.registry.get(
                         self.states.get(p["id"], {}).get("import_profile", p["id"]), {}
                     ).get("areas", [])
-                    for p in self.store.list_npcs()
+                    for p in profiles
                 },
                 "states": states,
                 "placements": self.store.placements(),
                 "diagnostics": {
-                    p["id"]: self.npc_diagnostic(p["id"])
-                    for p in self.store.list_npcs()
+                    p["id"]: self.npc_diagnostic(p["id"]) for p in profiles
                 },
                 "operations": dict(self.operations),
                 "guardrails": dict(
@@ -566,6 +572,7 @@ class Service(
                     and startup
                     and not event.get("live_owner")
                     and self.startup_auto
+                    and not self.module_imports.excluded(npc)
                     and not self.restoring
                     and event["session"] != self.suppressed_session
                     and profile["mode"] != "dm"
@@ -739,11 +746,7 @@ class Service(
             except ValueError:
                 return
             state = self.states.get(npc)
-            if (
-                state
-                and state.get("import_profile")
-                and not self.module_imports.allows(npc)
-            ):
+            if state and not self.module_imports.allows(npc):
                 return
             if not state or time.monotonic() - state["seen"] > 4:
                 return
@@ -827,9 +830,9 @@ class Service(
             request = secrets.token_hex(12)
             if kind == "say":
                 fields["conversation_revision"] = self.conversation_revision
+                if not self.module_imports.allows(npc):
+                    raise ValueError("This NPC currently uses original dialogue")
                 if state.get("import_profile"):
-                    if not self.module_imports.allows(npc):
-                        raise ValueError("This NPC currently uses original dialogue")
                     fields["import_revision"] = state.get("import_revision", "")
             if (
                 kind == "controlled_action"
