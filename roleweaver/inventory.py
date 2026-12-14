@@ -19,6 +19,7 @@ DEFAULT = dict(
     heal=False,
     equip=False,
     use_items=False,
+    self_care="auto",
     usable_resrefs=[],
     radius=40,
     max_value=100,
@@ -43,6 +44,9 @@ def policy(value=None):
     if value is None:
         return dict(DEFAULT, containers=[], usable_resrefs=[])
     if isinstance(value, dict):
+        value = {"self_care": "auto", **value}
+        if value["self_care"] not in ("auto", "orders", "off"):
+            raise ValueError("Invalid personal item use setting")
         value = (
             dict(equip=False, use_items=False, usable_resrefs=[], **value)
             if not ({"equip", "use_items", "usable_resrefs"} & set(value))

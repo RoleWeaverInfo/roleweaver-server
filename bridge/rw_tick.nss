@@ -1,5 +1,6 @@
 #include "rw_inc"
 #include "rw_companion"
+#include "rw_party"
 #include "nwnx_chat"
 #include "rw_actions"
 #include "rw_encounter"
@@ -11,6 +12,14 @@
 #include "rw_tr_nodes"
 #include "rw_health"
 #include "rw_import"
+int RWCommitItem(object npc,json cmd)
+{
+    DeleteLocalInt(npc,"rw_item_ok");
+    SetLocalString(npc,"rw_item_job","commit");
+    SetLocalString(npc,"rw_item_cmd",JsonDump(cmd));
+    ExecuteScript("rw_item_ai",npc);
+    return GetLocalInt(npc,"rw_item_ok");
+}
 void RWFinishMove(object npc, location destination, string request, int epoch)
 {
     int ok = GetIsObjectValid(npc) && !GetIsDMPossessed(npc) && GetLocalInt(npc, "rw_epoch") == epoch
@@ -98,16 +107,25 @@ void main()
                 DeleteLocalInt(npc, "rw_was_possessed");
                 RWMode(npc, "paused");
             }
+            // Also clean up when NWN itself dismisses a recruit.
+            if(GetLocalInt(npc,"rw_recruited") && (!GetIsObjectValid(GetMaster(npc))
+                || GetMaster(npc)!=GetLocalObject(npc,"rw_recruit_owner")
+                || GetAssociateType(npc)!=ASSOCIATE_TYPE_HENCHMAN))RWPartyRelease(npc);
             RWTrDlgWatch(npc);
             RWNPCFightTick(npc);
             RWCombatTick(npc);
             RWEncounterTick(npc);
             RWActionTick(npc);
             int offset=GetLocalInt(npc,"rw_slot_index");
+            int urgent=GetIsInCombat(npc) || GetCurrentHitPoints(npc)*5<=GetMaxHitPoints(npc)*3;
+            if(GetLocalInt(npc,"rw_use_pending") || (GetLocalString(npc,"rw_item_mode")=="auto"
+                && tick>=GetLocalInt(npc,"rw_use_auto_after") && (tick+offset)%(urgent?3:12)==0))
+                ExecuteScript("rw_item_ai",npc);
             int interacting=RWHasConversation(npc) || GetLocalString(npc,"rw_action_status")=="running";
             if((tick+offset)%(interacting?2:15)==0 && GetLocalInt(npc,"rw_inventory_enabled"))RWInvScan(npc);
             RWState(npc);
-            if ((tick+offset)%5==0)RWPlacement(npc);
+            // Travel with the player must not move the saved spawn at every stop.
+            if ((tick+offset)%5==0 && !GetLocalInt(npc,"rw_recruited"))RWPlacement(npc);
             if ((tick+offset)%(interacting?5:15)==0)
             {if(GetLocalString(npc,"rw_import_profile")!=""){if(GetLocalInt(npc,"rw_native_shop"))RWEmit(RWNativeShopSnapshot(npc));}else RWShopTick(npc);}
         }
@@ -180,7 +198,11 @@ void main()
         if (GetIsObjectValid(npc) && RWS(cmd, "session") == GetLocalString(m, "rw_session") && RWI(cmd, "epoch") == GetLocalInt(npc, "rw_epoch") && RWI(cmd, "expires") >= tick && RWI(cmd, "expires") <= tick + 5)
         {
             string kind = RWS(cmd, "kind");
+            if(kind=="party_commit")ok=RWPartyCommit(npc,cmd);
             if(kind=="party_context"){RWPartyBanterPrepare(npc,cmd);continue;}
+            if(kind=="item_order" && RWS(cmd,"conversation_revision")==GetLocalString(m,"rw_talk_revision")
+                && (GetLocalString(npc,"rw_import_profile")=="" || RWS(cmd,"import_revision")==GetLocalString(npc,"rw_import_revision")))
+                ok=RWCommitItem(npc,cmd);
             if(kind=="interaction_setup")ok=RWInteractionSetup(npc,cmd);
             if(kind=="payment_offer")
             {
@@ -285,6 +307,8 @@ void main()
                 if (GetIsObjectValid(listener) && RWCanHear(listener, npc, RWHearingRange()) && RWS(cmd,"conversation_revision") == GetLocalString(m,"rw_talk_revision") && GetStringLength(speech) > 0 && GetStringLength(speech) <= 1000)
                 {
                     ok = RWPublicSpeak(speech,npc);
+                    if(ok && RWS(cmd,"party_action")!="")RWPartyPrompt(npc,listener,cmd);
+                    if(ok && RWS(cmd,"item_action")!="")RWCommitItem(npc,cmd);
                     if(ok && RWS(cmd,"encounter_choice")!="")
                     {
                         if(!RWEncounterDecision(npc,listener,cmd))

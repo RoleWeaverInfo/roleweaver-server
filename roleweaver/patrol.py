@@ -111,6 +111,9 @@ class PatrolService(CheckinService):
         ):
             runtime["status"] = "Suspended: DM control, pause, death or combat"
             return
+        if event.get("player_companion"):
+            runtime["status"] = "Travelling with a player"
+            return
         if event.get("conversation_active") or npc in self.busy:
             runtime["status"] = "Waiting for player conversation"
             runtime["next"] = now + duty["dwell_seconds"]

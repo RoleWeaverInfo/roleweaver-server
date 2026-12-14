@@ -5,6 +5,16 @@
 #include "nwnx_item"
 #include "nw_inc_nui"
 
+// Recruited henchmen obey the current player party leader. Other associates
+// stay under their summoner's control, including in a multi-player party.
+object RWInvLeader(object npc)
+{
+    object master=GetMaster(npc);
+    if(!GetIsPC(master) || GetAssociateType(npc)!=ASSOCIATE_TYPE_HENCHMAN)return master;
+    object leader=GetFactionLeader(master);
+    if(GetIsPC(leader))return leader;
+    return master;
+}
 json RWInvPolicy(object npc) { return JsonParse(GetLocalString(npc,"rw_inventory_policy")); }
 int RWInvFlag(object npc,string key) { return GetLocalInt(npc,"rw_inventory_enabled") && RWI(RWInvPolicy(npc),key); }
 int RWInvReady(object o)
@@ -37,7 +47,7 @@ int RWInvSlots(object item)
 }
 int RWInvUseAllowed(object npc,object item)
 {
-    if(!RWInvFlag(npc,"use_items"))return FALSE;
+    if(!RWInvFlag(npc,"use_items") || GetLocalInt(item,"rw_no_item_use"))return FALSE;
     json refs=JsonObjectGet(RWInvPolicy(npc),"usable_resrefs");int i;
     for(i=0;i<JsonGetLength(refs);i++)if(JsonGetString(JsonArrayGet(refs,i))==GetResRef(item))return TRUE;
     return FALSE;
@@ -131,6 +141,10 @@ int RWInvSetup(object npc,json cmd)
     if(JsonGetType(JsonObjectGet(p,"containers"))!=JSON_TYPE_ARRAY || (RWI(cmd,"enabled")!=0 && RWI(cmd,"enabled")!=1))return FALSE;
     int i;for(i=0;i<JsonGetLength(JsonObjectGet(p,"containers"));i++)
     {json tag=JsonArrayGet(JsonObjectGet(p,"containers"),i);if(JsonGetType(tag)!=JSON_TYPE_STRING || GetStringLength(JsonGetString(tag))<1 || GetStringLength(JsonGetString(tag))>128)return FALSE;}
+    string personal=RWS(p,"self_care");
+    if(personal!="auto" && personal!="orders")personal="off";
+    if(GetLocalString(npc,"rw_inventory_revision")!=RWS(cmd,"revision"))DeleteLocalString(npc,"rw_item_turn");
+    SetLocalString(npc,"rw_item_mode",personal);
     SetLocalString(npc,"rw_inventory_policy",JsonDump(p));SetLocalInt(npc,"rw_inventory_enabled",RWI(cmd,"enabled"));
     SetLocalString(npc,"rw_inventory_revision",RWS(cmd,"revision"));return TRUE;
 }
@@ -246,7 +260,12 @@ int RWInvStart(object npc,json cmd)
     if(GetLocalInt(npc,"rw_combat_active") || !GetLocalInt(npc,"rw_inventory_enabled") || !NWNX_Core_PluginExists("NWNX_Item")
         || RWS(cmd,"inventory_revision")!=GetLocalString(npc,"rw_inventory_revision"))return FALSE;
     string kind=RWS(cmd,"action");object dest=OBJECT_INVALID,source=npc;
+    int selfUse=kind=="use" || (kind=="aid" && RWS(cmd,"recipient")=="self");
+    if(selfUse && (GetLocalString(npc,"rw_item_mode")=="off" || GetLocalInt(npc,"rw_use_pending")
+        || GetLocalInt(npc,"rw_no_item_use")))return FALSE;
+    if(selfUse && GetIsObjectValid(GetMaster(npc)) && StringToObject(RWS(cmd,"listener"))!=RWInvLeader(npc))return FALSE;
     object item=GetLocalObject(npc,"rw_inv_"+RWS(cmd,"item"));object who=RWInvRecipient(npc,RWS(cmd,"recipient"),RWS(cmd,"listener"));
+    if(selfUse && GetLocalInt(item,"rw_no_item_use"))return FALSE;
     if(kind=="equip" || kind=="unequip" || kind=="use")
     {
         if(!RWInvReady(npc) || RWS(cmd,"recipient")!="self" || !RWInvSafe(item,npc,RWI(RWInvPolicy(npc),"max_value"),TRUE))return FALSE;

@@ -4,7 +4,44 @@ These features use actual NWN objects. The model chooses a finite action ID;
 NWScript validates the target, ownership and permissions again before moving
 anything. Personal inventory is separate from a merchant's store inventory.
 
-## Enable on a test NPC
+## Personal item use
+
+In **Controlled Actions**, choose the NPC, set **Personal item use**, then
+select **Save permissions**. The default is **Automatic and on request**,
+including for existing profiles after the bridge upgrade. **On request only**
+conserves consumables. **Off** disables Role Weaver self-use for this NPC.
+These settings are independent of movement, trade, container and shop permissions.
+The world's own AI scripts can still act.
+
+Give an injured recruit a healing potion and say “Drink a healing potion.”
+Try “Use your potion of speed” or “Use your ring of haste.” Name the
+item or power when several could fit. Only the current player party leader
+can direct a recruited henchman. Other NPCs can accept or decline. A clear
+leader order in combat can run without waiting for a spoken reply.
+
+In automatic mode, active AI NPCs check for injuries, treat supported conditions
+such as poison, and use helpful combat buffs such as Haste and Barkskin. They
+consider healing at 60% health or below and can use a healing kit outside
+combat. Automatic uses are spaced at least 18 seconds apart, with at least
+60 seconds between automatic combat buffs. These decisions run in NWScript
+without calls to the AI provider. Repeated effects and unnecessary healing are
+skipped. The game handles charges, daily uses, restrictions and effects.
+
+The NPC uses its own identified, droppable items and equipped powers. A potion
+can use a custom blueprint if it carries a supported Cast Spell property.
+Plot items, cursed items, containers, player belongings, familiar satchels
+and store stock are excluded. Set the integer local `rw_no_item_use` to 1 on
+a creature or individual item to opt it out. Flag custom quest items explicitly.
+The automatic policy uses known beneficial effects. A direct request can
+also select a non-hostile self-targeted power. Review scripted unique powers
+separately before enabling them.
+
+Existing worlds must rebuild their bridge with the new `rw_item_ai` entry
+and matching chat and tick scripts, and update the service. Save changes to
+permissions after selecting the correct NPC. No new restart is required for
+later permission changes.
+
+## Enable exchanges and assisted tasks on a test NPC
 
 1. Install the updated bridge scripts, including `rw_inventory.nss` and
    `rw_trade_evt.nss`, and restart the module once. Subsequent permission changes
@@ -111,7 +148,7 @@ fixture items and NPCs; **never run it in a live world**. Logs contain
 manual client testing for selection, cancellation and confirmation.
 
 
-## Equipment and self-use item powers
+## Equipment and additional approved powers
 
 In Controlled Actions, enable **Equip and unequip carried equipment** for an NPC.
 Ask it to equip a carried sword, shield, armour or accessory, or remove it.
@@ -120,14 +157,9 @@ proficiency, class and level restrictions. Completion requires observing the act
 slot change. Equipped items remain visible to the NPC but cannot be transferred
 until unequipped. No attack permission is granted by equipping a weapon.
 
-For potions, scrolls or other active items, enable **Activate approved item powers
-on self** and list the exact lowercase item blueprint resrefs, one per line
-(for example `nw_it_mpotion001`). Only real Cast Spell properties are offered.
-The native item-use action targets the NPC itself and consumes normal charges.
-Review custom scripts and area effects before approving a blueprint. Healing
-others continues to use the separate assistance controls. This does not grant
-arbitrary hostile targeting, bypass spell restrictions, or create items.
-
-Both settings default off, including for existing installations. Item use reports
-observed consumption or an unconfirmed attempt; it never assumes a spell succeeded.
-Equipment changes and item powers are currently out-of-combat conversation actions.
+To allow additional custom powers, enable **Allow additional approved item
+powers on self** and list the exact lowercase item blueprint resrefs, one per
+line. Review custom scripts and area effects before approving a blueprint.
+These extra powers and equipment changes use the separate controlled action
+permissions, default off and require an out-of-combat conversation. Helping
+another creature still needs the assistance permission.

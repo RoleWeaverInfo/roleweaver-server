@@ -1,5 +1,6 @@
 #include "rw_slots"
 #include "rw_companion"
+#include "rw_party"
 #include "rw_cp_social"
 #include "nwnx_chat"
 #include "rw_tr_dialog"
@@ -195,6 +196,8 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     SetLocalString(npc,"rw_enc_chat_event",RWS(payload,"event_id"));
     SetLocalObject(npc,"rw_enc_chat_pc",speaker);
     SetLocalInt(npc,"rw_enc_chat_seq",sequence);
+    string partyOption=RWPartyOption(npc,speaker);
+    if(partyOption!="")payload=JsonObjectSet(payload,"party_option",JsonString(partyOption));
     int combatReady=GetLocalString(npc,"rw_enc_status")=="negotiating"
         && GetLocalObject(npc,"rw_enc_target")==speaker
         && GetLocalInt(m,"rw_tick")>=GetLocalInt(npc,"rw_enc_deadline")
@@ -208,5 +211,10 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     if(GetLocalString(npc,"rw_import_profile")!="")RWEmit(RWNativeShopSnapshot(npc));
     else if(GetLocalInt(npc,"rw_merchant_enabled")){RWEmit(RWShopSnapshot(npc));payload=JsonObjectSet(payload,"merchant_quote",RWShopQuote(npc,speaker));}
     payload=JsonObjectSet(payload,"story",RWStoryContext(speaker,npc,RWS(payload,"event_id")));
+    SetLocalString(npc,"rw_item_job","offer");
+    ExecuteScript("rw_item_ai",npc);
+    string personal=GetLocalString(npc,"rw_item_view");
+    if(personal!="")payload=JsonObjectSet(payload,"personal_items",JsonParse(personal));
+    DeleteLocalString(npc,"rw_item_view");
     RWEmit(payload);
 }

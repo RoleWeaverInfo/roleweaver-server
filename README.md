@@ -43,7 +43,9 @@ This is not a native Windows server package; players use their usual NWN:EE clie
   [Conversion guide](docs/MODULE-CONVERSION.md) · [Briarford Watch test project](docs/PW-CONVERSION-TEST-WORLD.md)
 - **Village Life** lets nearby players overhear residents continuing earlier conversations.
   DMs can set each area's pace and hourly limit. [Chatter settings](docs/VILLAGE_LIFE.md)
-- **Party support** includes familiar AI on summon, conversations with nearby players,
+- **Party support** lets DMs mark Role Weaver spawns as [recruitable companions](docs/PW-NPC-IMPROVEMENTS.md#recruitable-companions).
+  Players can invite them in Talk and confirm in game. Other features include
+  familiar AI on summon, conversations with nearby players,
   inventory access for supported recruits and journal context from world-specific adapters.
   [Player commands](docs/COMMANDS.md) · [LLM settings](docs/LLM_SETTINGS.md)
 - **AI NPCs:** personalities, persistent memories, scoped lore, perception,

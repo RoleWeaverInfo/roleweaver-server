@@ -19,6 +19,8 @@ from . import (
     perception,
     nearby,
     party_banter,
+    recruitment,
+    personal_items,
 )
 from .companions import CompanionService
 from .action_service import ActionService
@@ -96,6 +98,7 @@ class Service(
         self.redis = Redis(port=config.get("redis_port", 6379))
         self.prefix = config.get("redis_prefix", "roleweaver:v1")
         self.lock = threading.RLock()
+        self.party_offers = {}
         self.states, self.busy, self.generations, self.pending = {}, set(), {}, {}
         self.last_reply = {}
         self.waiting_replies = {}
@@ -338,6 +341,10 @@ class Service(
             return
         kind = event.get("kind")
         npc = event.get("npc", "")
+        if kind == "party_confirm":
+            with self.lock:
+                recruitment.confirm(self, event)
+            return
         if kind == "slot_status":
             self.slot_event(event)
             return
@@ -461,6 +468,7 @@ class Service(
                     event["epoch"],
                 ):
                     self.generations[npc] = self.generations.get(npc, 0) + 1
+                    self.party_offers.pop(npc, None)
                 self.states[npc] = {
                     k: event[k] for k in ("session", "epoch", "tick", "mode", "object")
                 }
@@ -716,6 +724,9 @@ class Service(
                                 "A proposed action became unavailable before execution."
                             )
                 elif pending and event.get("ok") != 1:
+                    offer = self.party_offers.get(pending.get("npc"))
+                    if offer and offer["request"] == event.get("request"):
+                        self.party_offers.pop(pending["npc"], None)
                     self.error = (
                         "Spawn rejected: check DM availability, profile binding and the world spawn settings."
                         if pending["kind"] == "spawn_dm"
@@ -757,6 +768,7 @@ class Service(
                 return
             if not self.store.once(str(event["event_id"])):
                 return
+            self.party_offers.pop(npc, None)
             self.cancel_checkin(npc, "Player conversation takes priority")
             player = hashlib.sha256((self.salt + event["player"]).encode()).hexdigest()[
                 :24
@@ -780,9 +792,43 @@ class Service(
             profile["_combat_turn"] = dict(
                 event_id=event.get("event_id", ""),
                 attack_ready=event.get("combat_attack_ready") == 1,
+                party_option=event.get("party_option", ""),
             )
             self.director_chat(npc, player, event)
             profile["story"] = story.context(event.get("story"))
+            mode = (
+                self.action_config["npcs"]
+                .get(npc, {})
+                .get("inventory", {})
+                .get("self_care", "auto")
+            )
+            items = personal_items.view(event.get("personal_items"), state, mode)
+            if items:
+                profile["personal_items"] = items
+            # In a fight there is no ordinary dialogue turn. Only an explicit
+            # leader order matching the live offer may take this local path.
+            if items.get("leader") and (state.get("combat") or items["combat"]):
+                choice = personal_items.order(
+                    items, personal_items.matches(items, speech, profile["name"])
+                )
+                if (
+                    choice
+                    and state["mode"] == "auto"
+                    and not state.get("dead")
+                    and not masked
+                    and not guardrails.input_reason(speech)
+                    and not self.validation.check(speech, "input")
+                    and time.monotonic() - state["seen"] <= 3
+                    and event.get("listener")
+                ):
+                    self.command(
+                        npc,
+                        "item_order",
+                        listener=event["listener"],
+                        item_action=choice,
+                        item_event=event["event_id"],
+                    )
+                return
             if profile["story"].get("visit"):
                 profile["story_first_message"] = self.store.story_visit_start(
                     npc, player, profile["story"]["visit"], speech_id
@@ -828,7 +874,7 @@ class Service(
             if not state or time.monotonic() - state["seen"] > 3:
                 raise ValueError("NPC is not connected to the game")
             request = secrets.token_hex(12)
-            if kind == "say":
+            if kind in ("say", "item_order"):
                 fields["conversation_revision"] = self.conversation_revision
                 if not self.module_imports.allows(npc):
                     raise ValueError("This NPC currently uses original dialogue")

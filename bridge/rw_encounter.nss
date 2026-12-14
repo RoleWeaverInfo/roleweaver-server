@@ -34,7 +34,7 @@ int RWEncounterCast(object leader)
     {
         json row=JsonArrayGet(cast,i); object npc=RWFind(RWS(row,"npc"));
         if(!GetIsObjectValid(npc) || GetIsPC(npc) || GetIsDMPossessed(npc) || GetIsDead(npc)
-            || GetIsInCombat(npc) || GetLocalString(npc,"rw_mode")!="auto"
+            || GetIsPC(GetMaster(npc)) || GetIsInCombat(npc) || GetLocalString(npc,"rw_mode")!="auto"
             || GetLocalInt(npc,"rw_epoch")!=RWI(row,"epoch")
             || GetArea(npc)!=GetAreaFromLocation(GetLocalLocation(leader,"rw_enc_anchor"))
             || GetDistanceBetweenLocations(GetLocation(npc),GetLocalLocation(leader,"rw_enc_anchor"))>30.0) return FALSE;
@@ -174,7 +174,7 @@ int RWEncounterArm(object leader,json cmd)
         {
             json row=JsonArrayGet(cast,k); object actor=RWFind(RWS(row,"npc"));
             if(!GetIsObjectValid(actor) || GetIsPC(actor) || GetIsDMPossessed(actor)
-                || GetLocalString(actor,"rw_live_owner")!=""
+                || GetIsPC(GetMaster(actor)) || GetLocalString(actor,"rw_live_owner")!=""
                 || GetLocalInt(actor,"rw_epoch")!=RWI(row,"epoch"))return FALSE;
         }
         for(k=0;k<JsonGetLength(cast);k++)

@@ -510,6 +510,10 @@ class EncounterService:
             npc = actor["npc"]
             self.store.get(npc)
             s = self.states.get(npc, {})
+            if s.get("player_companion"):
+                raise ValueError(
+                    "Dismiss this party companion before starting an encounter: " + npc
+                )
             if (
                 any(not a.get("combatant", True) for a in d["actors"])
                 and s.get("encounter_protocol", 0) < 7

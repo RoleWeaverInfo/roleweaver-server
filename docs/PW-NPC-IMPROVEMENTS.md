@@ -24,6 +24,36 @@ or its string local `rw_clothing_resref` to a suitable clothing blueprint. Fix a
 missing native equipment resources as well: fallback clothing does not recreate
 the world's intended weapons or loot tables.
 
+## Recruitable companions
+
+On the **NPCs** dashboard, open a Role Weaver NPC, check **Recruitable companion**
+and select **Save profile and direction**. The option starts off. Use the personality
+and guidance fields to describe why the NPC might agree or refuse. For example,
+“Happy to travel with anyone helping the refugees. Declines while on watch.”
+
+1. Enable companion AI on the server and use a configured AI provider. Spawn the
+   character with **Spawn at DM** if needed, then choose **Resume AI**.
+2. As a player, stand within five metres in sight of the idle NPC, outside combat.
+   Click the character and ask in **Talk**, “Would you join our party?”
+3. If the NPC agrees, choose **Recruit** in the private invitation within 30 seconds.
+   Choose **Cancel** or close it to leave the party unchanged. Only the player who
+   received the invitation can confirm it. Wait for the game to confirm the change.
+4. To part ways, the recruiting player can say “You can leave our party now”
+   and choose **Dismiss**. Switching off recruitment blocks new hires and leaves
+   the current one in the party until dismissed.
+
+This uses NWN's henchman slots and the world's existing limit. Asking someone to
+follow briefly is a separate request. Recruitment works for temporary and
+persistent Role Weaver spawns outside encounters. Patrols pause while recruited.
+The saved profile keeps the permission across restarts. Party membership follows
+the world's normal henchman rules. Imported or manually bound world characters
+keep their own recruitment dialogue.
+
+**Updating an existing world** requires both the updated service and a rebuilt game
+bridge. Include the new `rw_party` source and compiled `rw_party_evt` script and
+recompile all bridge entry points, including any custom chat wrapper. An older
+bridge cannot issue invitations. No additional AI call is needed to confirm one.
+
 ## Companion quests and equipment
 
 Ask an AI companion about your current objectives or what to try next. The shared
@@ -42,8 +72,14 @@ Native item restrictions still apply. Familiar satchels remain available for
 familiars. Administrators can disable a henchman's inventory opening with the
 integer local `rw_party_inventory_disabled=1`.
 
-AI discussion does not accept quests, grant rewards or recruit characters. Use the
-world's original dialogue choices for those actions.
+The party leader can also ask an AI recruit to use an item it carries. Try
+“Drink a healing potion” or “Use your potion of speed.” Automatic healing,
+remedies and combat buffs are enabled by default. Other NPCs can choose
+whether to agree to requests. See [Personal item use](INVENTORY_TASKS.md#personal-item-use)
+for permissions, cooldowns and supported powers.
+
+Use the world's original dialogue choices for scripted recruitment, quest
+acceptance and rewards.
 
 ## Talking to another player's companion
 
@@ -145,6 +181,11 @@ and AI safeguard reviews share the provider adapter, usage tracking and existing
 validation. Claude requires its own API access; no key is supplied with the Addon.
 
 ## Playtest checklist
+
+- Enable recruitment on a new spawn and ask it to join. Cancel once, then accept.
+  Verify one new henchman, travel and inventory access. Have a second player try
+  to hire or dismiss the same NPC. Turn recruitment off, dismiss as the original
+  leader and check that a fresh invitation is unavailable.
 
 - Check clothing on Academy residents and that original gear is retained.
 - Recruit Bim through his original dialogue, then ask about a reached quest and

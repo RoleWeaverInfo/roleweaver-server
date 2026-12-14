@@ -27,7 +27,9 @@ class NPCService:
             npc = profile["id"]
             self.generations[npc] = self.generations.get(npc, 0) + 1
             try:
-                profile["mode"] = self.store.get(npc)["mode"]
+                current = self.store.get(npc)
+                profile["mode"] = current["mode"]
+                profile.setdefault("recruitable", current["recruitable"])
             except ValueError:
                 profile["mode"] = "paused"
             return self.store.save(profile)
@@ -41,6 +43,7 @@ class NPCService:
         self.action_config["npcs"].pop(npc, None)
         self.persist_actions()
         self.action_jobs.pop(npc, None)
+        self.party_offers.pop(npc, None)
         self.generations[npc] = self.generations.get(npc, 0) + 1
         self.store.delete(npc)
         self.states.pop(npc, None)
