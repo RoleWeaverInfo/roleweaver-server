@@ -15,6 +15,7 @@ from .. import (
     perception,
     nearby,
     inventory,
+    personal_items,
     encounter_intent,
 )
 
@@ -268,9 +269,19 @@ class DialogueService:
                     available_actions = merchants.native_dialogue_choices(
                         available_actions, speech
                     )
+                items = profile.get("personal_items", {})
+                candidates = personal_items.matches(items, speech, profile["name"])
+                mode = profile["inventory_availability"]["permissions"].get(
+                    "self_care", "auto"
+                )
+                available_actions = personal_items.dialogue(
+                    available_actions, items, candidates, state, mode
+                )
                 if available_actions and request_config.get("provider") != "offline":
                     profile["controlled_actions"] = available_actions
-                planned_action = nearby.requested_visit(
+                planned_action = personal_items.order(
+                    items, candidates
+                ) or nearby.requested_visit(
                     speech,
                     [
                         dict(
@@ -392,9 +403,19 @@ class DialogueService:
                     text=text,
                     player=player,
                     listener=listener,
+                    item_action=(
+                        action_choice if action_choice.startswith("personal:") else ""
+                    ),
+                    item_event=(
+                        turn.get("event_id", "")
+                        if action_choice.startswith("personal:")
+                        else ""
+                    ),
                     action_choice=(
                         ""
-                        if action_choice.startswith(("story:", "encounter:"))
+                        if action_choice.startswith(
+                            ("story:", "encounter:", "personal:")
+                        )
                         else action_choice
                     ),
                     encounter_choice=(

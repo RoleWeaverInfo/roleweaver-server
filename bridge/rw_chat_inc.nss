@@ -208,5 +208,10 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     if(GetLocalString(npc,"rw_import_profile")!="")RWEmit(RWNativeShopSnapshot(npc));
     else if(GetLocalInt(npc,"rw_merchant_enabled")){RWEmit(RWShopSnapshot(npc));payload=JsonObjectSet(payload,"merchant_quote",RWShopQuote(npc,speaker));}
     payload=JsonObjectSet(payload,"story",RWStoryContext(speaker,npc,RWS(payload,"event_id")));
+    SetLocalString(npc,"rw_item_job","offer");
+    ExecuteScript("rw_item_ai",npc);
+    string personal=GetLocalString(npc,"rw_item_view");
+    if(personal!="")payload=JsonObjectSet(payload,"personal_items",JsonParse(personal));
+    DeleteLocalString(npc,"rw_item_view");
     RWEmit(payload);
 }

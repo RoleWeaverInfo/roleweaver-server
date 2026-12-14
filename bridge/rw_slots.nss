@@ -30,6 +30,7 @@ string RWSlotReason(object npc)
     if(GetLocalString(npc,"rw_mode")!="auto")return "Paused by administrator";
     if(GetIsPC(GetMaster(npc)))return "Recruited companion";
     if(GetIsInCombat(npc))return "Combat";
+    if(GetLocalInt(npc,"rw_use_pending"))return "Item use";
     if(IsInConversation(npc) || RWHasConversation(npc))return "Conversation";
     string activity=GetLocalString(npc,"rw_action_status");
     if(activity=="running" || activity=="waiting for player")return "Action in progress";

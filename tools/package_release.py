@@ -275,7 +275,7 @@ def package(output, kind="demo"):
         ).read_bytes()
         contents["addon/example-world/content.json"] = (
             ROOT / "demo/content.json"
-        ).read_bytes()
+        ).read_bytes().replace(b"\r\n", b"\n")
     contents["START_HERE.md"] = contents[guide]
     notes = f"docs/releases/{VERSION}.md"
     contents["RELEASE_NOTES.md"] = contents[notes]

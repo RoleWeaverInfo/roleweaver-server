@@ -42,6 +42,12 @@ Native item restrictions still apply. Familiar satchels remain available for
 familiars. Administrators can disable a henchman's inventory opening with the
 integer local `rw_party_inventory_disabled=1`.
 
+The party leader can also ask an AI recruit to use an item it carries. Try
+“Drink a healing potion” or “Use your potion of speed.” Automatic healing,
+remedies and combat buffs are enabled by default. Other NPCs can choose
+whether to agree to requests. See [Personal item use](INVENTORY_TASKS.md#personal-item-use)
+for permissions, cooldowns and supported powers.
+
 AI discussion does not accept quests, grant rewards or recruit characters. Use the
 world's original dialogue choices for those actions.
 

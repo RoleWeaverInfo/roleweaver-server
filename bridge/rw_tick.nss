@@ -11,6 +11,14 @@
 #include "rw_tr_nodes"
 #include "rw_health"
 #include "rw_import"
+int RWCommitItem(object npc,json cmd)
+{
+    DeleteLocalInt(npc,"rw_item_ok");
+    SetLocalString(npc,"rw_item_job","commit");
+    SetLocalString(npc,"rw_item_cmd",JsonDump(cmd));
+    ExecuteScript("rw_item_ai",npc);
+    return GetLocalInt(npc,"rw_item_ok");
+}
 void RWFinishMove(object npc, location destination, string request, int epoch)
 {
     int ok = GetIsObjectValid(npc) && !GetIsDMPossessed(npc) && GetLocalInt(npc, "rw_epoch") == epoch
@@ -104,6 +112,10 @@ void main()
             RWEncounterTick(npc);
             RWActionTick(npc);
             int offset=GetLocalInt(npc,"rw_slot_index");
+            int urgent=GetIsInCombat(npc) || GetCurrentHitPoints(npc)*5<=GetMaxHitPoints(npc)*3;
+            if(GetLocalInt(npc,"rw_use_pending") || (GetLocalString(npc,"rw_item_mode")=="auto"
+                && tick>=GetLocalInt(npc,"rw_use_auto_after") && (tick+offset)%(urgent?3:12)==0))
+                ExecuteScript("rw_item_ai",npc);
             int interacting=RWHasConversation(npc) || GetLocalString(npc,"rw_action_status")=="running";
             if((tick+offset)%(interacting?2:15)==0 && GetLocalInt(npc,"rw_inventory_enabled"))RWInvScan(npc);
             RWState(npc);
@@ -181,6 +193,9 @@ void main()
         {
             string kind = RWS(cmd, "kind");
             if(kind=="party_context"){RWPartyBanterPrepare(npc,cmd);continue;}
+            if(kind=="item_order" && RWS(cmd,"conversation_revision")==GetLocalString(m,"rw_talk_revision")
+                && (GetLocalString(npc,"rw_import_profile")=="" || RWS(cmd,"import_revision")==GetLocalString(npc,"rw_import_revision")))
+                ok=RWCommitItem(npc,cmd);
             if(kind=="interaction_setup")ok=RWInteractionSetup(npc,cmd);
             if(kind=="payment_offer")
             {
@@ -285,6 +300,7 @@ void main()
                 if (GetIsObjectValid(listener) && RWCanHear(listener, npc, RWHearingRange()) && RWS(cmd,"conversation_revision") == GetLocalString(m,"rw_talk_revision") && GetStringLength(speech) > 0 && GetStringLength(speech) <= 1000)
                 {
                     ok = RWPublicSpeak(speech,npc);
+                    if(ok && RWS(cmd,"item_action")!="")RWCommitItem(npc,cmd);
                     if(ok && RWS(cmd,"encounter_choice")!="")
                     {
                         if(!RWEncounterDecision(npc,listener,cmd))

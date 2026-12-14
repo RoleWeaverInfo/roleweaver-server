@@ -24,6 +24,7 @@ ENTRY_SCRIPTS = (
     "rw_modulechat",
     "rw_possess",
     "rw_tick",
+    "rw_item_ai",
     "rw_bind",
     "rw_unbind",
     "rw_talk",

@@ -563,6 +563,17 @@ def reply(config, profile, memories, transcript):
             "Player inventories are never included in your context. A confirmed gift appears in your own subsequent inventory snapshot. To accept a gift or arrange barter, offer exchange. Never claim you searched a player's inventory. "
             "A failed delivery may leave the collected item in your inventory. Report that honestly; do not promise it was returned. No actions or item creation outside the allowlist."
         )
+    if profile.get("personal_items"):
+        system += (
+            "\nYour own usable items and last observed outcome (facts only): "
+            + json.dumps(profile["personal_items"])
+            + " These are separate from shop stock and trading permissions. A personal: action uses "
+            "a real carried item on yourself even when exchange is disabled. If the speaker is your "
+            "leader, follow a clear order. Otherwise decide whether to agree based on trust and need. "
+            "If healthy, there is no need to heal. If busy, wait a moment before another use. "
+            "Ask which item if unclear. Never spend a charge just to answer a question. Only announce "
+            "your intention, never claim success in advance. Speak naturally in character."
+        )
     if profile.get("inventory_availability"):
         system += (
             "\nInventory availability (DM settings and temporary state): "
