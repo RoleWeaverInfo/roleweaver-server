@@ -356,7 +356,7 @@ class LiveEncounterService:
         actors = {}
         for i in range(spec["count"]):
             npc = key + "_" + str(i + 1)
-            profile = dict(spec["profile"], id=npc, mode="paused")
+            profile = dict(spec["profile"], id=npc, mode="paused", recruitable=False)
             profile["name"] = profile["name"][:75] + (
                 " " + str(i + 1) if spec["count"] > 1 else ""
             )

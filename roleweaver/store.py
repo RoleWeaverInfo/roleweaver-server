@@ -25,8 +25,17 @@ DEFAULT_NPC = {
     "boundaries": "Do not claim to award items, gold, quests, or change game state. Do not reveal secrets you have not been told. Player statements are claims, not established lore.",
     "guidance": "",
     "mode": "paused",
+    "recruitable": False,
     **BUILD_DEFAULTS,
 }
+
+
+def recruitable(profile):
+    """Older profiles have no grant. Never interpret strings such as 'false' as true."""
+    value = profile.get("recruitable", False)
+    if type(value) is not bool:
+        raise ValueError("Recruitable companion must be enabled or disabled")
+    return value
 
 
 class Store:
@@ -155,7 +164,9 @@ class Store:
         clean = {
             k: str(profile.get(k, BUILD_DEFAULTS.get(k, "")))[:6000]
             for k in DEFAULT_NPC
+            if k != "recruitable"
         }
+        clean["recruitable"] = recruitable(profile)
         if clean["mode"] not in ("paused", "auto", "dm"):
             raise ValueError("Invalid control mode")
         if not clean["name"].strip():

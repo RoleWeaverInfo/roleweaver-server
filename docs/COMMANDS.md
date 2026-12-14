@@ -26,6 +26,12 @@ Nearby players can hear spoken replies.
 | `/rw language` | Open language settings on servers with translation support. |
 | `/rw dialogue` | Start the translation demo with a nearby supported NPC. |
 
+To invite a [recruitable NPC](PW-NPC-IMPROVEMENTS.md#recruitable-companions),
+stand nearby and ask in Talk, “Would you join our party?” If they agree, select
+**Recruit**. To part ways, ask “Would you leave the party now?” and select
+**Dismiss**. Only the recruiting player can dismiss them this way. You need a
+free henchman slot. World-authored companions use their original dialogue.
+
 Standard wizard and sorcerer familiars start with AI on when the server allows it.
 Wait for preferences to load after summoning. Combat, possession, an open conversation
 or separation can pause AI. Local listening is a separate option and starts off.

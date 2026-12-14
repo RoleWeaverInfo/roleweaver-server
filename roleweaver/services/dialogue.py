@@ -16,6 +16,7 @@ from .. import (
     nearby,
     inventory,
     personal_items,
+    recruitment,
     encounter_intent,
 )
 
@@ -277,6 +278,11 @@ class DialogueService:
                 available_actions = personal_items.dialogue(
                     available_actions, items, candidates, state, mode
                 )
+                if listener and request_config.get("provider") != "offline":
+                    with self.lock:
+                        available_actions += recruitment.choices(
+                            self, npc, profile, state, turn
+                        )
                 if available_actions and request_config.get("provider") != "offline":
                     profile["controlled_actions"] = available_actions
                 planned_action = personal_items.order(
@@ -397,10 +403,17 @@ class DialogueService:
                 self.waiting_replies.pop(npc, None)
                 if not text.strip():
                     raise ValueError("Empty NPC response")
-                self.command(
+                party = action_choice.startswith("party:")
+                if party and action_choice != "party:" + recruitment.option(
+                    self, npc, self.store.get(npc), state, turn
+                ):
+                    return
+                request = self.command(
                     npc,
                     "say",
                     text=text,
+                    party_action=action_choice if party else "",
+                    party_event=turn["event_id"] if party else "",
                     player=player,
                     listener=listener,
                     item_action=(
@@ -414,7 +427,7 @@ class DialogueService:
                     action_choice=(
                         ""
                         if action_choice.startswith(
-                            ("story:", "encounter:", "personal:")
+                            ("story:", "encounter:", "personal:", "party:")
                         )
                         else action_choice
                     ),
@@ -432,6 +445,10 @@ class DialogueService:
                     ),
                     price_stamp=price_stamp,
                 )
+                if party:
+                    recruitment.remember(
+                        self, npc, listener, request, action_choice, turn, state
+                    )
                 self.last_reply[npc] = time.monotonic()
         except Exception as exc:
             from ..diagnostics_log import record

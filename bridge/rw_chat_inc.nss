@@ -1,5 +1,6 @@
 #include "rw_slots"
 #include "rw_companion"
+#include "rw_party"
 #include "rw_cp_social"
 #include "nwnx_chat"
 #include "rw_tr_dialog"
@@ -195,6 +196,8 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     SetLocalString(npc,"rw_enc_chat_event",RWS(payload,"event_id"));
     SetLocalObject(npc,"rw_enc_chat_pc",speaker);
     SetLocalInt(npc,"rw_enc_chat_seq",sequence);
+    string partyOption=RWPartyOption(npc,speaker);
+    if(partyOption!="")payload=JsonObjectSet(payload,"party_option",JsonString(partyOption));
     int combatReady=GetLocalString(npc,"rw_enc_status")=="negotiating"
         && GetLocalObject(npc,"rw_enc_target")==speaker
         && GetLocalInt(m,"rw_tick")>=GetLocalInt(npc,"rw_enc_deadline")

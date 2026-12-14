@@ -26,4 +26,25 @@ elements['draft-profile'].children[1].onclick();assert.equal(elements.name.value
 vm.runInContext("$('name').value='Server';mountDraft('profile','profile:mira',['name'],'profile')",context);
 elements['draft-profile'].children[3].onclick();assert.equal(elements.name.value,'Server');assert.equal(elements.name.disabled,false);
 assert.equal(new DraftStore(storage,'ui').read('profile:mira'),null);
-console.log('Draft UI checks passed: explicit recovery, conflict warning and discard.');
+// Checkboxes use boolean JSON on the wire, but drafts keep string values.
+assert.match(html,/type="checkbox"[^>]+id="recruitable"/);
+vm.runInContext("setEditorField('recruitable',false); mountDraft('profile','profile:mira',['recruitable'],'profile'); $('recruitable').checked=true; stashDraft('profile')",context);
+assert.equal(new DraftStore(storage,'ui').read('profile:mira').values.recruitable,'true');
+vm.runInContext("setEditorField('recruitable',undefined); mountDraft('profile','profile:mira',['recruitable'],'profile')",context);
+assert.equal(elements.recruitable.checked,false);
+elements['draft-profile'].children[1].onclick();
+assert.equal(elements.recruitable.checked,true);
+vm.runInContext("setEditorField('recruitable','false')",context);
+assert.equal(elements.recruitable.checked,false);
+const submit=html.split('\n').find(line=>line.startsWith("$('profile').onsubmit="));
+const saved=[];
+Object.assign(context,{fields:['recruitable'],api:async(route,values)=>{saved.push([route,values.recruitable]);return values},edit(){},notice(){}});
+vm.runInContext(submit,context);
+(async()=>{
+  for(const enabled of [false,true]){
+    elements.recruitable.checked=enabled;
+    await elements.profile.onsubmit({preventDefault(){}});
+  }
+  assert.deepEqual(saved,[['profile',false],['profile',true]]);
+  console.log('Draft UI checks passed: explicit recovery, conflict warning, discard and recruitment.');
+})().catch(error=>{console.error(error);process.exitCode=1});

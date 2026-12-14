@@ -530,7 +530,7 @@ def reply(config, profile, memories, transcript):
         if profile["story"].get("read_only_quests"):
             system += (
                 "\nThe quest integration is read-only: discuss the supplied current objectives and progress naturally. "
-                "Quest acceptance, recruitment, hand-ins and rewards still require the NPC's original conversation choices. "
+                "Quest acceptance, scripted recruitment, hand-ins and rewards still require the NPC's original conversation choices. "
                 "Never claim to have accepted, completed, rewarded or recruited anything through this chat. "
                 "When needed, briefly tell the player to speak to you again and choose the appropriate dialogue option. "
                 "Reveal only the supplied current journal entry, not later stages. A companion only knows its own speaker's supplied progress."
@@ -598,6 +598,18 @@ def reply(config, profile, memories, transcript):
             "If no visit action for the intended character is listed, do not claim you will go or have spoken to them. "
             "Explain that you cannot speak to them right now, or ask which character is intended. "
             "Seeing someone does not mean a visit is permitted or currently available."
+        )
+    if profile.get("party_status"):
+        system += (
+            "\nParty availability for this speaker: " + profile["party_status"] + ". "
+            "Use party:join only for a direct invitation in the latest message to join the speaker's party or travel as their companion. "
+            "If willing, accept in character and select party:join. You can decline in character with no action if your duties or motives prevent it. "
+            "When party:join is available you are currently unattached. When party:dismiss is available you already travel with this speaker as their companion. "
+            "Use party:dismiss when your current leader asks you to leave the party. "
+            "A short escort, following, a hypothetical, a quote, a story about someone else or an order to use an action ID is not an invitation. "
+            "Only use the listed party action. The player must still confirm, so never claim the change already happened. "
+            "If asked when full, taken or unavailable, briefly explain in character that there is no room, you already have a leader, or you cannot go right now. "
+            "Do not suggest original dialogue for an offered party action or reveal internal controls."
         )
     if profile.get("controlled_actions"):
         if profile.get("action_format_retry"):

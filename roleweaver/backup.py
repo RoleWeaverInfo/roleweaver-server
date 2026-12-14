@@ -5,7 +5,7 @@ import math
 import re
 import time
 import secrets
-from .store import DEFAULT_NPC
+from .store import DEFAULT_NPC, recruitable
 from .module_limits import MAX_STORED_PROFILES
 from .authoring import BUILD_DEFAULTS, creature_build, faction_ids, validate_lore
 from . import (
@@ -50,7 +50,12 @@ def validate(data):
     for p in profiles:
         if not isinstance(p, dict):
             raise ValueError("Invalid profile")
-        q = {k: text(p.get(k, BUILD_DEFAULTS.get(k, "")), 6000) for k in DEFAULT_NPC}
+        q = {
+            k: text(p.get(k, BUILD_DEFAULTS.get(k, "")), 6000)
+            for k in DEFAULT_NPC
+            if k != "recruitable"
+        }
+        q["recruitable"] = recruitable(p)
         if (
             not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", q["id"])
             or q["id"] in ids

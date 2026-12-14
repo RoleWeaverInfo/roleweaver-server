@@ -19,6 +19,7 @@ from . import (
     perception,
     nearby,
     party_banter,
+    recruitment,
     personal_items,
 )
 from .companions import CompanionService
@@ -97,6 +98,7 @@ class Service(
         self.redis = Redis(port=config.get("redis_port", 6379))
         self.prefix = config.get("redis_prefix", "roleweaver:v1")
         self.lock = threading.RLock()
+        self.party_offers = {}
         self.states, self.busy, self.generations, self.pending = {}, set(), {}, {}
         self.last_reply = {}
         self.waiting_replies = {}
@@ -339,6 +341,10 @@ class Service(
             return
         kind = event.get("kind")
         npc = event.get("npc", "")
+        if kind == "party_confirm":
+            with self.lock:
+                recruitment.confirm(self, event)
+            return
         if kind == "slot_status":
             self.slot_event(event)
             return
@@ -462,6 +468,7 @@ class Service(
                     event["epoch"],
                 ):
                     self.generations[npc] = self.generations.get(npc, 0) + 1
+                    self.party_offers.pop(npc, None)
                 self.states[npc] = {
                     k: event[k] for k in ("session", "epoch", "tick", "mode", "object")
                 }
@@ -717,6 +724,9 @@ class Service(
                                 "A proposed action became unavailable before execution."
                             )
                 elif pending and event.get("ok") != 1:
+                    offer = self.party_offers.get(pending.get("npc"))
+                    if offer and offer["request"] == event.get("request"):
+                        self.party_offers.pop(pending["npc"], None)
                     self.error = (
                         "Spawn rejected: check DM availability, profile binding and the world spawn settings."
                         if pending["kind"] == "spawn_dm"
@@ -758,6 +768,7 @@ class Service(
                 return
             if not self.store.once(str(event["event_id"])):
                 return
+            self.party_offers.pop(npc, None)
             self.cancel_checkin(npc, "Player conversation takes priority")
             player = hashlib.sha256((self.salt + event["player"]).encode()).hexdigest()[
                 :24
@@ -781,6 +792,7 @@ class Service(
             profile["_combat_turn"] = dict(
                 event_id=event.get("event_id", ""),
                 attack_ready=event.get("combat_attack_ready") == 1,
+                party_option=event.get("party_option", ""),
             )
             self.director_chat(npc, player, event)
             profile["story"] = story.context(event.get("story"))

@@ -1,10 +1,11 @@
 // Detach before the world despawns/reuses a creature. Never destroys the creature.
-#include "rw_inc"
+#include "rw_party"
 void main()
 {
     object m = GetModule();
     string id = GetLocalString(OBJECT_SELF, "rw_id");
     if (id == "" || RWFind(id) != OBJECT_SELF) return;
+    if(GetLocalInt(OBJECT_SELF,"rw_recruited"))RWPartyRelease(OBJECT_SELF);
     RWMode(OBJECT_SELF, "paused");
     RWShopDetach(OBJECT_SELF);
     if (GetEventScript(OBJECT_SELF, EVENT_SCRIPT_CREATURE_ON_DIALOGUE) == "rw_talk")
