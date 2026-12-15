@@ -18,6 +18,7 @@
   "provider_max_concurrent": 4,
   "provider_attempts_per_minute": 180,
   "companion_inventory": {
+    "field_orders": true,
     "enabled": true,
     "radius": 20,
     "max_value": 10000,

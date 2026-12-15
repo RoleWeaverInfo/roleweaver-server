@@ -358,8 +358,34 @@ int RWValidID(string id)
     return TRUE;
 }
 
+// The original spawn is distinct from a saved patrol stop or a dismissal
+// location. Imported residents and encounters belong to their own world.
+int RWPartySpawn(object npc)
+{
+    string source=GetLocalString(npc,"rw_source");
+    return (source=="spawn" || source=="dm_persistent" || source=="dm_temporary")
+        && GetLocalString(npc,"rw_import_profile")=="" && GetLocalString(npc,"rw_live_owner")=="";
+}
+
+json RWHomeData(object npc)
+{
+    location home=GetLocalLocation(npc,"rw_party_home");
+    object area=GetAreaFromLocation(home);
+    json data=JsonObject();
+    if(!GetIsObjectValid(area))return data;
+    vector p=GetPositionFromLocation(home);
+    data=JsonObjectSet(data,"area",JsonString(GetResRef(area)));
+    data=JsonObjectSet(data,"area_tag",JsonString(GetTag(area)));
+    data=JsonObjectSet(data,"x",JsonFloat(p.x));
+    data=JsonObjectSet(data,"y",JsonFloat(p.y));
+    data=JsonObjectSet(data,"z",JsonFloat(p.z));
+    return JsonObjectSet(data,"facing",JsonFloat(GetFacingFromLocation(home)));
+}
+
 void RWPlacement(object npc)
 {
+    // Protect all capture paths, including admin saves and action completion.
+    if(GetLocalInt(npc,"rw_recruited") || GetLocalInt(npc,"rw_party_return"))return;
     if (GetLocalString(npc, "rw_source") == "dm_temporary") return;
     if (!RW_OWNS_PLACEMENTS && GetLocalString(npc, "rw_source") != "dm_persistent") return;
     if (GetLocalInt(GetModule(), "rw_restoring")) return;
@@ -380,6 +406,11 @@ void RWPlacement(object npc)
     v = JsonObjectSet(v, "z", JsonFloat(p.z));
     v = JsonObjectSet(v, "facing", JsonFloat(GetFacing(npc)));
     v = JsonObjectSet(v, "dead", JsonInt(GetIsDead(npc)));
+    if(RWPartySpawn(npc))
+    {
+        json home=RWHomeData(npc);
+        if(RWS(home,"area")!="")v=JsonObjectSet(v,"home",home);
+    }
     string build = GetLocalString(npc,"rw_creature");
     if(build!="") v=JsonObjectSet(v,"creature",JsonParse(build));
     RWEmit(v);
@@ -411,6 +442,7 @@ void RWBind(object npc, string id, object dm)
     if(GetIsDM(dm))SetLocalInt(npc,"rw_slot_manual",TRUE);
     SetLocalInt(npc,"rw_slot_index",slot);
     SetLocalString(npc, "rw_id", id);
+    if(RWPartySpawn(npc))SetLocalLocation(npc,"rw_party_home",GetLocation(npc));
     RWInstallTalk(npc);
     SetLocalObject(m, "rw_npc_" + id, npc);
     SetLocalObject(m, "rw_slot_" + IntToString(slot), npc);
@@ -433,9 +465,19 @@ int RWRestore(json cmd)
     if (!RWHasSlot()) { SetLocalString(m, "rw_restore_error", "32 NPC limit reached"); return FALSE; }
     object area = GetFirstArea();
     object target = OBJECT_INVALID;
+    json savedHome=JsonObjectGet(cmd,"home");
+    string homeArea="",homeTag="";
+    if(JsonGetType(savedHome)==JSON_TYPE_OBJECT)
+    {
+        homeArea=RWS(savedHome,"area");homeTag=RWS(savedHome,"area_tag");
+    }
+    object homeTarget=OBJECT_INVALID;
+    int homeMatches=0;
     int matches = 0;
     while (GetIsObjectValid(area))
     {
+        if(homeArea!="" && GetResRef(area)==homeArea && GetTag(area)==homeTag)
+        {homeTarget=area;homeMatches++;}
         if (GetResRef(area) == RWS(cmd, "area") && GetTag(area) == RWS(cmd, "area_tag")) { target = area; matches++; }
         area = GetNextArea();
     }
@@ -471,6 +513,17 @@ int RWRestore(json cmd)
     SetLocalInt(m, "rw_restoring", TRUE);
     RWBind(npc, id, OBJECT_INVALID);
     DeleteLocalInt(m, "rw_restoring");
+    if(RWPartySpawn(npc))
+    {
+        // Older placements have just one position. Keep that as their home.
+        location origin=loc;
+        if(homeMatches==1)
+        {
+            vector start=Vector(JsonGetFloat(JsonObjectGet(savedHome,"x")),JsonGetFloat(JsonObjectGet(savedHome,"y")),JsonGetFloat(JsonObjectGet(savedHome,"z")));
+            origin=Location(homeTarget,start,JsonGetFloat(JsonObjectGet(savedHome,"facing")));
+        }
+        SetLocalLocation(npc,"rw_party_home",origin);
+    }
     if (source == "bind") AssignCommand(npc, JumpToLocation(loc));
     DelayCommand(0.5, RWPlacement(npc));
     return GetIsObjectValid(RWFind(id));

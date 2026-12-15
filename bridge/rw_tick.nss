@@ -30,22 +30,48 @@ void RWFinishMove(object npc, location destination, string request, int epoch)
     ack = JsonObjectSet(ack, "ok", JsonInt(ok));
     RWEmit(ack);
 }
-void main()
+// Each delayed job has a separate NWScript instruction budget. Drop work
+// from a previous tick if a busy server has already started the next one.
+int RWTickCurrent(int tick)
 {
-    object m = GetModule();
-    int tick = GetLocalInt(m, "rw_tick") + 1;
-    SetLocalInt(m, "rw_tick", tick);
-    object participant = GetFirstPC();
-    while (GetIsObjectValid(participant))
-    {
-        RWCPTick(participant);
-        RWCurrentTalk(participant);
-        RWTrLoad(participant);
-        // A standard dialogue NPC is not in rw_slot_, so also clean up via its player.
-        RWTrDlgWatch(GetLocalObject(participant,"rw_tr_dialog_npc"));
-        RWTrNamesTick(participant);
-        participant = GetNextPC();
-    }
+    return GetLocalInt(GetModule(),"rw_tick")==tick;
+}
+
+void RWPlayerStep(object participant,int tick)
+{
+    if(!RWTickCurrent(tick) || !GetIsObjectValid(participant))return;
+    RWCPTick(participant);
+    RWCurrentTalk(participant);
+    RWTrLoad(participant);
+    // A standard dialogue NPC is not in rw_slot_, so also clean up via its player.
+    RWTrDlgWatch(GetLocalObject(participant,"rw_tr_dialog_npc"));
+    RWTrNamesTick(participant);
+    if(!GetLocalInt(GetModule(),"rw_allow_dm_spawn") || !GetIsDM(participant)
+        || GetIsDMPossessed(participant))return;
+    object dm=participant;
+    string token = GetLocalString(dm, "rw_dm_token");
+    if (token == "") { token = IntToString(Random(2000000000)) + ObjectToString(dm); SetLocalString(dm, "rw_dm_token", token); }
+    json d = RWBase("dm_available", OBJECT_INVALID);
+    d = JsonObjectSet(d, "dm", JsonString(ObjectToString(dm)));
+    d = JsonObjectSet(d, "token", JsonString(token));
+    d = JsonObjectSet(d, "name", JsonString(GetName(dm)));
+    d=JsonObjectSet(d,"live_protocol",JsonInt(1));
+    object area=GetArea(dm); vector pos=GetPosition(dm);
+    d=JsonObjectSet(d,"area_object",JsonString(ObjectToString(area)));
+    d=JsonObjectSet(d,"area",JsonString(GetResRef(area)));
+    d=JsonObjectSet(d,"area_tag",JsonString(GetTag(area)));
+    d=JsonObjectSet(d,"area_name",JsonString(GetName(area)));
+    d=JsonObjectSet(d,"x",JsonFloat(pos.x));
+    d=JsonObjectSet(d,"y",JsonFloat(pos.y));
+    d=JsonObjectSet(d,"z",JsonFloat(pos.z));
+    d=JsonObjectSet(d,"facing",JsonFloat(GetFacing(dm)));
+    RWEmit(d);
+}
+
+void RWAnnounce(int tick)
+{
+    if(!RWTickCurrent(tick))return;
+    object m=GetModule();
     json hello = RWBase("hello", OBJECT_INVALID);
     hello=JsonObjectSet(hello,"slots_protocol",JsonInt(1));
     hello=JsonObjectSet(hello,"slots_revision",JsonString(GetLocalString(m,"rw_slots_revision")));
@@ -61,81 +87,70 @@ void main()
     hello=JsonObjectSet(hello,"companion_enabled",JsonInt(GetLocalInt(m,"rw_cp_enabled")));
     hello=JsonObjectSet(hello,"companion_generation",JsonString(GetLocalString(m,"rw_cpp_generation")));
     RWEmit(RWHealth(hello));
-    if (GetLocalInt(m, "rw_allow_dm_spawn"))
+}
+
+void RWActorStep(object npc,int slot,int tick)
+{
+    if(!RWTickCurrent(tick) || !GetIsObjectValid(npc)
+        || GetLocalObject(GetModule(),"rw_slot_"+IntToString(slot))!=npc
+        || RWFind(GetLocalString(npc,"rw_id"))!=npc)return;
+    // A traveller's old sight map is invalid as soon as they change areas.
+    if(GetLocalObject(npc,"rw_last_scan_area")!=GetArea(npc))
     {
-        object dm = GetFirstPC();
-        while (GetIsObjectValid(dm))
-        {
-            if (GetIsDM(dm) && !GetIsDMPossessed(dm))
-            {
-                string token = GetLocalString(dm, "rw_dm_token");
-                if (token == "") { token = IntToString(Random(2000000000)) + ObjectToString(dm); SetLocalString(dm, "rw_dm_token", token); }
-                json d = RWBase("dm_available", OBJECT_INVALID);
-                d = JsonObjectSet(d, "dm", JsonString(ObjectToString(dm)));
-                d = JsonObjectSet(d, "token", JsonString(token));
-                d = JsonObjectSet(d, "name", JsonString(GetName(dm)));
-                d=JsonObjectSet(d,"live_protocol",JsonInt(1));
-                object area=GetArea(dm); vector pos=GetPosition(dm);
-                d=JsonObjectSet(d,"area_object",JsonString(ObjectToString(area)));
-                d=JsonObjectSet(d,"area",JsonString(GetResRef(area)));
-                d=JsonObjectSet(d,"area_tag",JsonString(GetTag(area)));
-                d=JsonObjectSet(d,"area_name",JsonString(GetName(area)));
-                d=JsonObjectSet(d,"x",JsonFloat(pos.x));
-                d=JsonObjectSet(d,"y",JsonFloat(pos.y));
-                d=JsonObjectSet(d,"z",JsonFloat(pos.z));
-                d=JsonObjectSet(d,"facing",JsonFloat(GetFacing(dm)));
-                RWEmit(d);
-            }
-            dm = GetNextPC();
-        }
+        SetLocalObject(npc,"rw_last_scan_area",GetArea(npc));
+        DeleteLocalInt(npc,"rw_perception_tick");
     }
-    if(tick%5==0)RWSlotReport();
-    int count = GetLocalInt(m, "rw_count"), i;
-    for (i = 0; i < count; i++)
+    // Track actual possession separately from a dashboard DM reservation.
+    if (GetIsDMPossessed(npc))
     {
-        object npc = GetLocalObject(m, "rw_slot_" + IntToString(i));
-        if (GetIsObjectValid(npc))
-        {
-            // Track actual possession separately from a dashboard DM reservation.
-            if (GetIsDMPossessed(npc))
-            {
-                SetLocalInt(npc, "rw_was_possessed", TRUE);
-                if (GetLocalString(npc, "rw_mode") != "dm") RWMode(npc, "dm");
-            }
-            else if (GetLocalInt(npc, "rw_was_possessed"))
-            {
-                DeleteLocalInt(npc, "rw_was_possessed");
-                RWMode(npc, "paused");
-            }
-            // Also clean up when NWN itself dismisses a recruit.
-            if(GetLocalInt(npc,"rw_recruited") && (!GetIsObjectValid(GetMaster(npc))
-                || GetMaster(npc)!=GetLocalObject(npc,"rw_recruit_owner")
-                || GetAssociateType(npc)!=ASSOCIATE_TYPE_HENCHMAN))RWPartyRelease(npc);
-            RWTrDlgWatch(npc);
-            RWNPCFightTick(npc);
-            RWCombatTick(npc);
-            RWEncounterTick(npc);
-            RWActionTick(npc);
-            int offset=GetLocalInt(npc,"rw_slot_index");
-            int urgent=GetIsInCombat(npc) || GetCurrentHitPoints(npc)*5<=GetMaxHitPoints(npc)*3;
-            if(GetLocalInt(npc,"rw_use_pending") || (GetLocalString(npc,"rw_item_mode")=="auto"
-                && tick>=GetLocalInt(npc,"rw_use_auto_after") && (tick+offset)%(urgent?3:12)==0))
-                ExecuteScript("rw_item_ai",npc);
-            int interacting=RWHasConversation(npc) || GetLocalString(npc,"rw_action_status")=="running";
-            if((tick+offset)%(interacting?2:15)==0 && GetLocalInt(npc,"rw_inventory_enabled"))RWInvScan(npc);
-            RWState(npc);
-            // Travel with the player must not move the saved spawn at every stop.
-            if ((tick+offset)%5==0 && !GetLocalInt(npc,"rw_recruited"))RWPlacement(npc);
-            if ((tick+offset)%(interacting?5:15)==0)
-            {if(GetLocalString(npc,"rw_import_profile")!=""){if(GetLocalInt(npc,"rw_native_shop"))RWEmit(RWNativeShopSnapshot(npc));}else RWShopTick(npc);}
-        }
+        SetLocalInt(npc, "rw_was_possessed", TRUE);
+        if (GetLocalString(npc, "rw_mode") != "dm") RWMode(npc, "dm");
     }
-    for (i = 0; i < 16; i++)
+    else if (GetLocalInt(npc, "rw_was_possessed"))
+    {
+        DeleteLocalInt(npc, "rw_was_possessed");
+        RWMode(npc, "paused");
+    }
+    // Process a fallen owner before ordinary associate cleanup can
+    // forget who hired this actor or save the death site as a spawn.
+    if(GetLocalInt(npc,"rw_recruited") && RWPartyWatch(npc,tick))return;
+    RWTrDlgWatch(npc);
+    RWNPCFightTick(npc);
+    RWCombatTick(npc);
+    RWEncounterTick(npc);
+    RWActionTick(npc);
+    if(GetLocalInt(npc,"rwo_busy"))ExecuteScript("rw_orders",npc);
+    int offset=GetLocalInt(npc,"rw_slot_index");
+    int urgent=GetIsInCombat(npc) || GetCurrentHitPoints(npc)*5<=GetMaxHitPoints(npc)*3;
+    if(GetLocalInt(npc,"rw_use_pending") || (GetLocalString(npc,"rw_item_mode")=="auto"
+        && tick>=GetLocalInt(npc,"rw_use_auto_after") && (tick+offset)%(urgent?3:12)==0))
+        ExecuteScript("rw_item_ai",npc);
+    int interacting=RWHasConversation(npc) || GetLocalString(npc,"rw_action_status")=="running";
+    if((tick+offset)%(interacting?2:15)==0 && GetLocalInt(npc,"rw_inventory_enabled"))RWInvScan(npc);
+    RWState(npc);
+    // Travel with the player must not move the saved spawn at every stop.
+    if ((tick+offset)%5==0 && !GetLocalInt(npc,"rw_recruited"))RWPlacement(npc);
+    if ((tick+offset)%(interacting?5:15)==0)
+    {if(GetLocalString(npc,"rw_import_profile")!=""){if(GetLocalInt(npc,"rw_native_shop"))RWEmit(RWNativeShopSnapshot(npc));}else RWShopTick(npc);}
+}
+
+// Keep the existing 16-command ceiling and FIFO order. Once the queue is
+// empty the remaining batches skip Redis until the next heartbeat.
+void RWCommandBatch(int tick)
+{
+    object m=GetModule();
+    if(!RWTickCurrent(tick) || GetLocalInt(m,"rw_queue_drained")==tick)return;
+    int i;
+    for (i = 0; i < 4; i++)
     {
         int result = NWNX_Redis_LPOP(RWKey("commands"));
         int resultType = NWNX_Redis_GetResultType(result);
         string raw = NWNX_Redis_GetResultAsString(result);
-        if (resultType == NWNX_REDIS_RESULT_NULL || raw == "") break;
+        if (resultType == NWNX_REDIS_RESULT_NULL || raw == "")
+        {
+            SetLocalInt(m,"rw_queue_drained",tick);
+            break;
+        }
         json cmd = JsonParse(raw);
         if(RWS(cmd,"kind")=="slot_policy"){RWSlotPolicy(cmd);continue;}
         if(RWS(cmd,"kind")=="import_activity")
@@ -200,6 +215,12 @@ void main()
             string kind = RWS(cmd, "kind");
             if(kind=="party_commit")ok=RWPartyCommit(npc,cmd);
             if(kind=="party_context"){RWPartyBanterPrepare(npc,cmd);continue;}
+            if(kind=="field_order" && RWS(cmd,"conversation_revision")==GetLocalString(m,"rw_talk_revision")
+                && (GetLocalString(npc,"rw_import_profile")=="" || RWS(cmd,"import_revision")==GetLocalString(npc,"rw_import_revision")))
+            {
+                SetLocalString(npc,"rwo_cmd",JsonDump(cmd));SetLocalString(npc,"rwo_job","start");
+                ExecuteScript("rw_orders",npc);ok=GetLocalInt(npc,"rwo_busy")!=0;
+            }
             if(kind=="item_order" && RWS(cmd,"conversation_revision")==GetLocalString(m,"rw_talk_revision")
                 && (GetLocalString(npc,"rw_import_profile")=="" || RWS(cmd,"import_revision")==GetLocalString(npc,"rw_import_revision")))
                 ok=RWCommitItem(npc,cmd);
@@ -307,6 +328,11 @@ void main()
                 if (GetIsObjectValid(listener) && RWCanHear(listener, npc, RWHearingRange()) && RWS(cmd,"conversation_revision") == GetLocalString(m,"rw_talk_revision") && GetStringLength(speech) > 0 && GetStringLength(speech) <= 1000)
                 {
                     ok = RWPublicSpeak(speech,npc);
+                    if(ok && RWS(cmd,"order_action")!="")
+                    {
+                        SetLocalString(npc,"rwo_cmd",JsonDump(cmd));SetLocalString(npc,"rwo_job","start");
+                        ExecuteScript("rw_orders",npc);
+                    }
                     if(ok && RWS(cmd,"party_action")!="")RWPartyPrompt(npc,listener,cmd);
                     if(ok && RWS(cmd,"item_action")!="")RWCommitItem(npc,cmd);
                     if(ok && RWS(cmd,"encounter_choice")!="")
@@ -342,7 +368,43 @@ void main()
             ack = JsonObjectSet(ack, "reason", JsonString(GetLocalString(m, "rw_restore_error")));
         RWEmit(ack);
     }
-    // Apply queued protection leases before considering retirement or reassignment.
+}
+
+void RWRefreshSlots(int tick)
+{
+    if(!RWTickCurrent(tick))return;
+    // Apply queued protection leases before retirement or reassignment.
     RWImportNearby();
+}
+
+void main()
+{
+    object m=GetModule();
+    if(OBJECT_SELF!=m)return;
+    // Arm the next heartbeat before doing any work that can fail. Never
+    // run an area scan, Redis call or world hook in this scheduling script.
     DelayCommand(1.0, ExecuteScript("rw_tick", m));
+    int tick=GetLocalInt(m,"rw_tick")+1;
+    SetLocalInt(m,"rw_tick",tick);
+    DelayCommand(0.0,RWAnnounce(tick));
+
+    int i=0;
+    object pc=GetFirstPC();
+    while(GetIsObjectValid(pc) && i<128)
+    {
+        SetLocalInt(pc,"rw_party_seen",tick);
+        DelayCommand(0.01+0.01*IntToFloat(i%32),RWPlayerStep(pc,tick));
+        pc=GetNextPC();
+        i++;
+    }
+    int count=GetLocalInt(m,"rw_count");
+    for(i=0;i<count && i<32;i++)
+    {
+        object npc=GetLocalObject(m,"rw_slot_"+IntToString(i));
+        if(GetIsObjectValid(npc))
+            DelayCommand(0.02+0.015*IntToFloat(i),RWActorStep(npc,i,tick));
+    }
+    if(tick%5==0)DelayCommand(0.50,RWSlotReport());
+    for(i=0;i<4;i++)DelayCommand(0.54+0.05*IntToFloat(i),RWCommandBatch(tick));
+    DelayCommand(0.78,RWRefreshSlots(tick));
 }

@@ -6,6 +6,7 @@ void main()
     string id = GetLocalString(OBJECT_SELF, "rw_id");
     if (id == "" || RWFind(id) != OBJECT_SELF) return;
     if(GetLocalInt(OBJECT_SELF,"rw_recruited"))RWPartyRelease(OBJECT_SELF);
+    DeleteLocalLocation(OBJECT_SELF,"rw_party_home");
     RWMode(OBJECT_SELF, "paused");
     RWShopDetach(OBJECT_SELF);
     if (GetEventScript(OBJECT_SELF, EVENT_SCRIPT_CREATURE_ON_DIALOGUE) == "rw_talk")

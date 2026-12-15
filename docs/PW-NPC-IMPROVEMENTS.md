@@ -11,6 +11,47 @@ Connected creatures use their current area. Disconnected imported profiles use
 their source assignment; this does not prove the creature is currently spawned.
 **Unlocated / templates** includes profiles without a known assignment.
 
+## How NPCs remember people
+
+Introduce yourself in character. For example, say **“Call me Raven.”** The NPC
+can recognise you on later visits, even when your introduction has dropped out
+of recent chat. You can give a different alias later. An NPC can recognise an
+old travelling companion without knowing their name. It cannot read a nameplate.
+
+Role Weaver keeps the most recent 16 messages in the usual player conversation
+and adds a short reminder when relevant. The first conversation after upgrading
+can recover details from retained history for that pair. There is no bulk AI
+job. The addon picks short excerpts locally, so memory adds a small amount of
+context to a normal request and makes no extra provider call.
+
+- Confirmed party travel adds up to five recent area names for that companion
+  and leader. A proposed invitation alone establishes nothing.
+- Each conversation can keep a name, a count of previous exchanges and up to
+  18 short excerpts about promises, personal details, feelings or adventures.
+  At most four excerpts go into a direct reply and two into NPC chatter.
+  Recognition of introductions and themes works best with English phrasing.
+  It can miss details. Use a DM note for something an NPC must remember.
+- Earlier statements are recollections. Current quest stages, transactions,
+  ownership and action permissions still come from the game. An old order
+  cannot trigger a new action.
+- The NPC and character must have the same saved identities. A new character,
+  a renamed character or a different NPC spawned from the same template can
+  have a separate history. Familiar owners, visitors, public NPC conversations
+  and party conversations have separate records. Party chatter keeps its own
+  history for each leader and pair.
+- Automatic memory survives dismissal, death, server restarts and trimming
+  of old chat. It is included in new backups. An older backup can recover
+  only the conversations and notes it still contains.
+
+In **Knowledge**, select the NPC and a conversation under **Player context**.
+**Remembered together** shows the learned details for that pair. Use
+**Clear automatic memory** and confirm to discard them. The recent transcript,
+DM notes and older backups remain. Clearing prevents old lines from rebuilding
+the automatic record. Future conversations and party travel can teach it again.
+
+This update runs in the Server Addon. Worlds already running the party-aware
+bridge need no new module or game scripts for memory.
+
 ## Clothing
 
 After binding, dynamic humanoids with no chest-slot equipment first try their
@@ -45,14 +86,46 @@ and guidance fields to describe why the NPC might agree or refuse. For example,
 This uses NWN's henchman slots and the world's existing limit. Asking someone to
 follow briefly is a separate request. Recruitment works for temporary and
 persistent Role Weaver spawns outside encounters. Patrols pause while recruited.
-The saved profile keeps the permission across restarts. Party membership follows
-the world's normal henchman rules. Imported or manually bound world characters
-keep their own recruitment dialogue.
+The saved profile keeps the permission across restarts. Imported or manually
+bound world characters keep their own recruitment dialogue.
+
+If you disconnect, log back in with the **same character and account** within
+about ten minutes. Allow a few seconds for the world to restore its own party
+members. Role Weaver then reattaches your existing recruits, including their
+gear, when there is room and you are out of combat. Check your party portraits
+for confirmation. If the party is full, make room before the reservation expires.
+Recruits who time out return to their original homes.
+
+This reservation lasts 600 game bridge updates and ends on a server restart.
+It uses the character's persistent UUID and account in the running game.
+A new character with the same name cannot claim a reservation. Intentional
+dismissal ends recruitment immediately.
 
 **Updating an existing world** requires both the updated service and a rebuilt game
-bridge. Include the new `rw_party` source and compiled `rw_party_evt` script and
-recompile all bridge entry points, including any custom chat wrapper. An older
-bridge cannot issue invitations. No additional AI call is needed to confirm one.
+bridge. Include `rw_party` and both compiled handlers (`rw_party_evt` and
+`rw_party_death`). Rebuild `rw_cp_event` for disconnect handling and `rw_tick`
+for roster checks along with the other bridge entry points, including any custom
+chat wrapper. An older bridge cannot issue invitations. No additional AI call
+is needed to confirm one.
+
+When your character dies, your recruits stay with you while you wait for help.
+The world's usual rules determine whether an ally can revive you. Being raised
+in place keeps your party together.
+
+- Disconnect while dead and your recruits return to their original homes.
+- Choose **Respawn** and companions who travel with you stay in the party.
+  The bridge gives each recruit about eight seconds after you revive to reach
+  your area and get within 30 metres. Those left behind return home.
+
+You can recruit them again there. They keep their inventory and current health.
+Other players' recruits, summons, familiars and the world's own scripted
+henchmen follow their usual rules. Ordinary dismissal leaves the NPC in place.
+
+Persistent spawns save their home separately from their
+current location. Older placements use their last saved location as home
+on first load. The bridge observes the player death and Respawn
+button events and leaves the world's own death and respawn scripts in charge.
+Rebuild `rw_init` and the bridge handlers so both events are registered.
 
 ## Companion quests and equipment
 
@@ -71,6 +144,41 @@ rechecks ownership, distance, current conversation and combat state before openi
 Native item restrictions still apply. Familiar satchels remain available for
 familiars. Administrators can disable a henchman's inventory opening with the
 integer local `rw_party_inventory_disabled=1`.
+
+### Party orders
+
+Address an active companion by name or select them for conversation. The
+current party leader can ask a recruited NPC for help, including native
+henchmen with Role Weaver conversations. Other players can still chat.
+
+- **“Pick the lock on that chest.”** Leaves it closed. **“Open the chest”**
+  attempts the lock if necessary, then opens it and reports eligible contents.
+  Follow with **“Bring me the potion”** or **“Pick up that book.”**
+- **“Disarm the trap on the chest.”** This singles out the chest even
+  beside a floor trap. Your companion can use your discovery or try Search
+  if the trap is still hidden. Ask **“Pick the lock”** and **“Open it”**
+  to continue with the same nearby chest. Use **“Disarm the floor trap”**
+  for a detected ground trap. Use **“Open the door”** separately. The companion needs the relevant
+  skills and can fail. Ordinary locks can use thieves' tools. Key-only locks,
+  plot objects and area transitions are excluded. For scripted treasure,
+  stand next to the chest so NWN can run the normal player interaction.
+  Some scripts still require you to click it.
+- **“How many healing potions do you carry?”** and **“What spells have you
+  got left?”** use a fresh, bounded view of that companion's usable gear and
+  spellbook. Spontaneous casters share uses by spell level. Spent slots require
+  normal rest or preparation. A request never grants a spell or replenishes uses.
+- **“Heal me”** prefers a kit outside combat, then a healing spell. **“Cast
+  Cure Light Wounds on Bim”** requests a particular spell. Potions are for
+  the drinker. Use the inventory panel to take a potion for yourself.
+- **“Cast Magic Missile on the skeleton.”** Choose a visible, unambiguous
+  enemy creature. Harmful spells cannot be ordered against a player or
+  another player's companion. Friendly targets must be in the party. In combat,
+  give an explicit order with the target's name. Only a matching available
+  action can run, without waiting for a conversational reply.
+
+The server and compiled game bridge must both be updated. The same checks
+apply to converted worlds and Role Weaver spawns. See [companion settings](COMPANIONS.md)
+for radius, container tags and the `companion_inventory.field_orders` switch.
 
 The party leader can also ask an AI recruit to use an item it carries. Try
 “Drink a healing potion” or “Use your potion of speed.” Automatic healing,
@@ -181,6 +289,11 @@ and AI safeguard reviews share the provider adapter, usage tracking and existing
 validation. Claude requires its own API access; no key is supplied with the Addon.
 
 ## Playtest checklist
+
+- Recruit two NPCs, move into another area and let their owner die.
+  Check both NPCs at their original positions, their equipment and a fresh
+  invitation. A second player's recruit should still be following them.
+  Dismiss a recruit normally and confirm it stays where dismissed.
 
 - Enable recruitment on a new spawn and ask it to join. Cancel once, then accept.
   Verify one new henchman, travel and inventory access. Have a second player try

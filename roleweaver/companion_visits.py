@@ -10,7 +10,14 @@ import re
 import secrets
 import time
 
-from . import companion_preferences, guardrails, provider, safeguards, party_banter
+from . import (
+    recollection,
+    companion_preferences,
+    guardrails,
+    provider,
+    safeguards,
+    party_banter,
+)
 
 
 def policy(config):
@@ -467,6 +474,22 @@ class CompanionVisitService:
                 )
                 config = dict(self.config)
                 rules = safeguards.settings(self.safeguard_policy)
+            if item.get("party_scope") or phase == "answer":
+                thread = (
+                    party_banter.thread(item["party_scope"], other)
+                    if item.get("party_scope")
+                    else "npc:" + item["npc"]
+                )
+                profile["recollection"] = recollection.recall(
+                    self.store,
+                    actor,
+                    thread,
+                    history[-2]["text"] if len(history) > 1 else "",
+                    rules,
+                    self.validation,
+                    peer=True,
+                    recent=history,
+                )
             profile = safeguards.scrub_tree(profile, rules)
             memories = safeguards.scrub_tree(memories, rules)
             history = safeguards.scrub_tree(history, rules)

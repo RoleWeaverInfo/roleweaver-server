@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from roleweaver import backup
 from roleweaver.service import Service
 from roleweaver.store import Store
 
@@ -53,6 +54,45 @@ class PlacementTests(unittest.TestCase):
 
     def commands(self):
         return [json.loads(c[2]) for c in self.app.redis.calls if c[0] == "RPUSH"]
+
+    def test_home_survives_world_restore_and_portable_backup(self):
+        home = dict(area="square", area_tag="Square", x=4.0, y=6.5, z=0.1, facing=210.0)
+        self.app.store.save_placement(
+            dict(self.placement, home=home, source="dm_persistent")
+        )
+        other = Store(Path(self.tmp.name) / "roleweaver.sqlite3")
+        try:
+            self.assertEqual(other.placements()[0]["home"], home)
+        finally:
+            other.db.close()
+        data = self.app.backup_data()
+        self.assertEqual(backup.validate(data)["placements"][0]["home"], home)
+        self.hello()
+        (command,) = self.commands()
+        self.assertEqual(command["area"], "inn")
+        self.assertEqual(command["home"], home)
+
+    def test_bad_home_does_not_replace_legacy_placement(self):
+        home = dict(area="square", area_tag="", x=4, y=6, z=0, facing=90)
+        for bad in (
+            None,
+            {},
+            dict(home, x=True),
+            dict(home, area=""),
+            dict(home, z=float("nan")),
+        ):
+            with self.assertRaises(ValueError):
+                self.app.store.save_placement(dict(self.placement, home=bad))
+            data = self.app.backup_data()
+            data["placements"][0]["home"] = bad
+            with self.assertRaises(ValueError):
+                backup.validate(data)
+        self.hello()
+        self.assertNotIn("home", self.commands()[0])
+
+    def test_bound_world_creatures_do_not_get_a_return_point(self):
+        self.app.store.save_placement(dict(self.placement, home={}, source="bind"))
+        self.assertNotIn("home", self.app.store.placements()[0])
 
     def test_saved_location_survives_database_reopen(self):
         other = Store(Path(self.tmp.name) / "roleweaver.sqlite3")

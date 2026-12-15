@@ -9,7 +9,9 @@ import time
 
 from . import companion_preferences, inventory, perception
 
-DEFAULT = dict(enabled=True, radius=20, max_value=10000, containers=[])
+DEFAULT = dict(
+    enabled=True, field_orders=True, radius=20, max_value=10000, containers=[]
+)
 
 
 def policy(value=None):
@@ -20,6 +22,8 @@ def policy(value=None):
     result = dict(DEFAULT, **value)
     if type(result["enabled"]) is not bool:
         raise ValueError("Companion inventory enabled must be true or false")
+    if type(result["field_orders"]) is not bool:
+        raise ValueError("Companion field_orders must be true or false")
     for field, low, high in (("radius", 3, 40), ("max_value", 0, 100000)):
         if type(result[field]) is not int or not low <= result[field] <= high:
             raise ValueError(f"Companion inventory {field} must be {low}–{high}")

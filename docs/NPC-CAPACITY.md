@@ -55,6 +55,13 @@ Inventory and merchant refreshes are staggered across NPCs. Idle refreshes run
 less often, and inventory/stock are captured again when a player asks a question.
 Provider request limits remain independent of slot capacity.
 
+The game schedules the next one-second heartbeat before it starts player and
+NPC updates. Each actor runs in a separate callback with its own NWScript
+instruction budget. If one update exceeds the limit, other NPCs and the next
+heartbeat can still run. A travelling NPC refreshes its view on changing areas.
+The bridge processes up to 16 commands per heartbeat in four batches, then
+checks which slots can be reassigned.
+
 These changes are shared by **all PW conversions**, with no dependence on a
 particular world's module. Existing converted modules need their generated
 conversation wrappers and Role Weaver bridge scripts rebuilt with the updated

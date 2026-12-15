@@ -405,6 +405,8 @@ def main():
                         result = {"text": app.save_world_lore(body["text"])}
                     elif self.path == "/api/usage-pricing":
                         result = app.usage.save_price(body["model"], body["rates"])
+                    elif self.path == "/api/recollection-clear":
+                        result = app.clear_recollection(body["npc"], body["player"])
                     elif self.path == "/api/memory-edit":
                         result = app.edit_memory(body["npc"], body["id"], body["text"])
                     elif self.path == "/api/merchant-rules":

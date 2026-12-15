@@ -1,6 +1,7 @@
 // Short, owner-authorized inventory errands. Native object references remain
 // here; the model receives only offered action IDs and readable descriptions.
 #include "rw_cp_ui"
+#include "rw_locks"
 
 json RWCPIAdd(json options,string verb,string description,object item=OBJECT_INVALID,object target=OBJECT_INVALID,object offer=OBJECT_INVALID)
 {
@@ -39,6 +40,19 @@ json RWCPIObserve(json payload,object owner,object familiar)
                 ground=JsonArrayInsert(ground,RWCPIItemRow(o,groundCount));groundCount++;
                 options=RWCPIAdd(options,"pickup","Walk to and collect "+GetStringLeft(GetName(o),65)+" from the ground into your satchel.",o,o);
                 options=RWCPIAdd(options,"fetch_ground","Fetch "+GetStringLeft(GetName(o),65)+" from the ground and bring it to your owner.",o,o);
+            }
+            else if(boxCount<8 && (GetObjectType(o)==OBJECT_TYPE_DOOR || GetObjectType(o)==OBJECT_TYPE_TRIGGER || GetObjectType(o)==OBJECT_TYPE_PLACEABLE)
+                && RWFieldTarget(familiar,o) && (!RWCPIContainer(familiar,o) || GetLocked(o)))
+            {
+                string label=(GetObjectType(o)==OBJECT_TYPE_TRIGGER?"floor trap ":(GetObjectType(o)==OBJECT_TYPE_DOOR?"door ":"container "))+GetStringLeft(GetName(o),65);
+                if(RWFieldKnownTrap(familiar,owner,o))
+                    options=RWCPIAdd(options,"field_disarm","Try to disarm the detected trap on "+label+".",OBJECT_INVALID,o);
+                else
+                {
+                    options=RWCPIAdd(options,"field_open","Approach and open "+label+", attempting the lock if necessary.",OBJECT_INVALID,o);
+                    if(GetLocked(o))options=RWCPIAdd(options,"field_unlock","Try to unlock "+label+" without opening it.",OBJECT_INVALID,o);
+                }
+                boxCount++;
             }
             else if(boxCount<8 && RWCPIContainer(familiar,o))
             {
@@ -149,10 +163,10 @@ int RWCPITaskStart(object owner,object familiar,json work)
     SetLocalInt(familiar,"rw_cpi_task_revision",GetLocalInt(GetModule(),"rw_cpi_revision"));
     SetLocalInt(familiar,"rw_cpi_deadline",GetLocalInt(GetModule(),"rw_tick")+120);
     SetLocalString(familiar,"rw_cpi_task_session",GetLocalString(GetModule(),"rw_session"));
-    SetLocalString(familiar,"rw_cpi_task",JsonDump(work));SetLocalInt(familiar,"rw_cpi_phase",0);DeleteLocalInt(familiar,"rw_cpi_trade_done");
+    SetLocalString(familiar,"rw_cpi_task",JsonDump(work));SetLocalInt(familiar,"rw_field_phase",0);SetLocalInt(familiar,"rw_cpi_phase",0);DeleteLocalInt(familiar,"rw_cpi_trade_done");
     if(RWCPPreference(owner,"movement"))
     {
-        SetLocalInt(familiar,"rw_cpi_moving",TRUE);RWCPIAdapter(familiar,"companion:task_move",target);
+        SetLocalInt(familiar,"rw_cpi_moving",TRUE);RWCPIAdapter(familiar,"companion:task_move",RWS(work,"verb")=="field_disarm"?familiar:target);
         if(!GetLocalInt(familiar,"rw_cp_order_ok")){RWCPICancel(familiar,"The familiar movement adapter refused this errand.",TRUE);return FALSE;}
     }
     RWCPIStatus(familiar,"Errand started; no transfer has happened yet.");return TRUE;
@@ -196,14 +210,31 @@ void RWCPITaskTick(object owner,object familiar)
         return;
     }
     json work=JsonParse(raw);string verb=RWS(work,"verb");object target=StringToObject(RWS(work,"target")),item=StringToObject(RWS(work,"item")),offer=StringToObject(RWS(work,"offer"));
+    if(verb=="field_disarm" && GetLocalInt(familiar,"rw_field_phase")==1 && !GetIsObjectValid(target))
+    {
+        SendMessageToPC(owner,GetName(familiar)+": The trap is gone now.");
+        RWCPIFinish(familiar,owner,"The trap is gone now.");return;
+    }
     if(!GetIsObjectValid(target) || GetObjectUUID(target)!=RWS(work,"target_uuid") || GetArea(target)!=GetArea(familiar) || GetDistanceBetween(familiar,target)>RWCPIRadius())
     {RWCPIFinish(familiar,owner,"Target is no longer available; collected items remain in the satchel.");return;}
-    if(GetDistanceBetween(familiar,target)>2.5)return;
+    if(verb!="field_disarm" && GetDistanceBetween(familiar,target)>2.5)return;
     if(!LineOfSightObject(familiar,target)) {RWCPIFinish(familiar,owner,"The target is blocked.");return;}
     if(verb=="exchange")
     {
         if(!RWCPIWindow(owner,owner,familiar,pack)){RWCPIFinish(familiar,owner,"Exchange window unavailable.");return;}
         SetLocalInt(familiar,"rw_cpi_phase",3);SetLocalInt(familiar,"rw_cpi_deadline",tick+60);RWCPIStatus(familiar,"Owner exchange open; waiting for confirmation.");return;
+    }
+    if(GetStringLeft(verb,6)=="field_")
+    {
+        string result=RWFieldStep(familiar,owner,target,GetStringRight(verb,GetStringLength(verb)-6));
+        if(result=="")return;
+        if(result=="open")
+        {
+            if(RWCPIContainer(familiar,target))SetLocalObject(familiar,"rw_cpi_inspected",target);
+            result="It's open.";
+        }
+        SendMessageToPC(owner,GetName(familiar)+": "+result);
+        RWCPIFinish(familiar,owner,result);return;
     }
     int container=verb=="inspect" || verb=="take" || verb=="fetch";
     if(container)

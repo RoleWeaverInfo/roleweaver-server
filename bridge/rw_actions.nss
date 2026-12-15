@@ -72,6 +72,7 @@ int RWStartAction(object npc,json cmd)
 {
     object m=GetModule(); int tick=GetLocalInt(m,"rw_tick");
     string kind=RWS(cmd,"action");
+    if(GetLocalInt(npc,"rwo_busy") && kind!="retreat")return FALSE;
     if(RWI(cmd,"patrol") && (kind!="walk" || RWHasConversation(npc))) return FALSE;
     if (RWS(cmd,"world")!=RWWorld() || GetLocalString(npc,"rw_mode")!="auto" || GetIsDMPossessed(npc) || GetIsDead(npc) || (kind!="retreat" && (GetIsInCombat(npc)
         || GetLocalString(npc,"rw_action_status")=="running" || GetLocalString(npc,"rw_action_status")=="waiting for player" || (kind!="shop" && !RWInvKind(kind) && tick<GetLocalInt(npc,"rw_action_next"))))

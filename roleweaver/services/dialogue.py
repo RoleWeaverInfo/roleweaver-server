@@ -8,6 +8,7 @@ import time
 from .. import (
     provider,
     guardrails,
+    recollection,
     safeguards,
     actions,
     merchants,
@@ -16,6 +17,7 @@ from .. import (
     nearby,
     inventory,
     personal_items,
+    field_orders,
     recruitment,
     encounter_intent,
 )
@@ -278,27 +280,34 @@ class DialogueService:
                 available_actions = personal_items.dialogue(
                     available_actions, items, candidates, state, mode
                 )
+                field_plan = ""
                 if listener and request_config.get("provider") != "offline":
                     with self.lock:
+                        offered, field_plan = field_orders.choices(
+                            self, profile, state, turn, speech
+                        )
+                        available_actions += offered
                         available_actions += recruitment.choices(
                             self, npc, profile, state, turn
                         )
                 if available_actions and request_config.get("provider") != "offline":
                     profile["controlled_actions"] = available_actions
-                planned_action = personal_items.order(
-                    items, candidates
-                ) or nearby.requested_visit(
-                    speech,
-                    [
-                        dict(
-                            id=a["id"],
-                            label=state.get("nearby_targets", {})
-                            .get(a["id"].partition(":")[2], {})
-                            .get("label", ""),
-                        )
-                        for a in available_actions
-                        if a["id"].startswith("visit:")
-                    ],
+                planned_action = (
+                    field_plan
+                    or personal_items.order(items, candidates)
+                    or nearby.requested_visit(
+                        speech,
+                        [
+                            dict(
+                                id=a["id"],
+                                label=state.get("nearby_targets", {})
+                                .get(a["id"].partition(":")[2], {})
+                                .get("label", ""),
+                            )
+                            for a in available_actions
+                            if a["id"].startswith("visit:")
+                        ],
+                    )
                 )
                 if planned_action:
                     profile["planned_action"] = planned_action
@@ -319,6 +328,18 @@ class DialogueService:
                         )
                     if planned_action:
                         profile["planned_action"] = planned_action
+                if not live_run:
+                    profile["recollection"] = recollection.recall(
+                        self.store,
+                        npc,
+                        player,
+                        speech,
+                        policy,
+                        self.validation,
+                        display_name=display_name,
+                        cutoff=self.name_privacy_cutoff,
+                        recent=history,
+                    )
                 with provider.observe_requests(
                     self.usage.recorder(npc, "dialogue", request_config)
                 ):
@@ -403,6 +424,9 @@ class DialogueService:
                 self.waiting_replies.pop(npc, None)
                 if not text.strip():
                     raise ValueError("Empty NPC response")
+                order = action_choice.startswith("order:")
+                if order and not field_orders.allowed(self, state):
+                    return
                 party = action_choice.startswith("party:")
                 if party and action_choice != "party:" + recruitment.option(
                     self, npc, self.store.get(npc), state, turn
@@ -412,6 +436,8 @@ class DialogueService:
                     npc,
                     "say",
                     text=text,
+                    order_action=action_choice if order else "",
+                    order_event=turn["event_id"] if order else "",
                     party_action=action_choice if party else "",
                     party_event=turn["event_id"] if party else "",
                     player=player,
@@ -427,7 +453,7 @@ class DialogueService:
                     action_choice=(
                         ""
                         if action_choice.startswith(
-                            ("story:", "encounter:", "personal:", "party:")
+                            ("story:", "encounter:", "personal:", "party:", "order:")
                         )
                         else action_choice
                     ),
@@ -445,6 +471,17 @@ class DialogueService:
                     ),
                     price_stamp=price_stamp,
                 )
+                # Keep the original line only on the server until delivery is
+                # confirmed. Never send recall metadata to the game.
+                if (
+                    not live_run
+                    and not blocked
+                    and not input_reason
+                    and decision == "allow"
+                    and text != guardrails.FALLBACK
+                    and request in self.pending
+                ):
+                    self.pending[request]["heard"] = speech
                 if party:
                     recruitment.remember(
                         self, npc, listener, request, action_choice, turn, state
