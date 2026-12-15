@@ -109,6 +109,9 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                 inventory=dict(
                     companion_inventory.configured(self.config),
                     enabled=int(companion_inventory.configured(self.config)["enabled"]),
+                    field_orders=int(
+                        companion_inventory.configured(self.config)["field_orders"]
+                    ),
                 ),
             )
         )

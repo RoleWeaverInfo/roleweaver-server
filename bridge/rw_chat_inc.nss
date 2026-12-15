@@ -196,6 +196,13 @@ void RWHandleChat(object speaker, string text, int channel, int moduleEvent, obj
     SetLocalString(npc,"rw_enc_chat_event",RWS(payload,"event_id"));
     SetLocalObject(npc,"rw_enc_chat_pc",speaker);
     SetLocalInt(npc,"rw_enc_chat_seq",sequence);
+    if(GetIsPC(GetMaster(npc)) && RWInvLeader(npc)==speaker)
+    {
+        SetLocalString(npc,"rwo_job","offer");ExecuteScript("rw_orders",npc);
+        string field=GetLocalString(npc,"rwo_view");
+        if(field!="")payload=JsonObjectSet(payload,"field_orders",JsonParse(field));
+        DeleteLocalString(npc,"rwo_view");
+    }
     string partyOption=RWPartyOption(npc,speaker);
     if(partyOption!="")payload=JsonObjectSet(payload,"party_option",JsonString(partyOption));
     int combatReady=GetLocalString(npc,"rw_enc_status")=="negotiating"

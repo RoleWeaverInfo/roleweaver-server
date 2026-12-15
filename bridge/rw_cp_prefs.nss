@@ -78,7 +78,7 @@ int RWCPIWorkAllowed(object owner,json work)
     string verb=RWS(work,"verb");
     if(verb=="exchange")return TRUE; // May open in place with movement disabled.
     if(!RWCPPreference(owner,"movement"))return FALSE;
-    if(verb=="inspect" || verb=="take" || verb=="fetch" || verb=="pickup" || verb=="fetch_ground")
+    if(verb=="field_open" || verb=="field_unlock" || verb=="field_disarm" || verb=="inspect" || verb=="take" || verb=="fetch" || verb=="pickup" || verb=="fetch_ground")
         return RWCPPreference(owner,"collect");
     if(verb=="give" && StringToObject(RWS(work,"target"))==owner)return TRUE;
     if(verb=="give" || verb=="swap")return RWCPPreference(owner,"deliver");

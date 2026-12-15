@@ -72,6 +72,38 @@ Native item restrictions still apply. Familiar satchels remain available for
 familiars. Administrators can disable a henchman's inventory opening with the
 integer local `rw_party_inventory_disabled=1`.
 
+### Party orders
+
+Address an active companion by name or select them for conversation. The
+current party leader can ask a recruited NPC for help, including native
+henchmen with Role Weaver conversations. Other players can still chat.
+
+- **“Pick the lock on that chest.”** Leaves it closed. **“Open the chest”**
+  attempts the lock if necessary, then opens it and reports eligible contents.
+  Follow with **“Bring me the potion”** or **“Pick up that book.”**
+- **“Disarm the trap.”** Works on detected traps on the floor, chests and
+  doors. Use **“Open the door”** separately. The companion needs the relevant
+  skills and can fail. Ordinary locks can use thieves' tools. Key-only locks,
+  plot objects and area transitions are excluded. For scripted treasure,
+  stand next to the chest so NWN can run the normal player interaction.
+  Some scripts still require you to click it.
+- **“How many healing potions do you carry?”** and **“What spells have you
+  got left?”** use a fresh, bounded view of that companion's usable gear and
+  spellbook. Spontaneous casters share uses by spell level. Spent slots require
+  normal rest or preparation. A request never grants a spell or replenishes uses.
+- **“Heal me”** prefers a kit outside combat, then a healing spell. **“Cast
+  Cure Light Wounds on Bim”** requests a particular spell. Potions are for
+  the drinker. Use the inventory panel to take a potion for yourself.
+- **“Cast Magic Missile on the skeleton.”** Choose a visible, unambiguous
+  enemy creature. Harmful spells cannot be ordered against a player or
+  another player's companion. Friendly targets must be in the party. In combat,
+  give an explicit order with the target's name. Only a matching available
+  action can run, without waiting for a conversational reply.
+
+The server and compiled game bridge must both be updated. The same checks
+apply to converted worlds and Role Weaver spawns. See [companion settings](COMPANIONS.md)
+for radius, container tags and the `companion_inventory.field_orders` switch.
+
 The party leader can also ask an AI recruit to use an item it carries. Try
 “Drink a healing potion” or “Use your potion of speed.” Automatic healing,
 remedies and combat buffs are enabled by default. Other NPCs can choose

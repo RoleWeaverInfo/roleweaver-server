@@ -21,6 +21,7 @@ from . import (
     party_banter,
     recruitment,
     personal_items,
+    field_orders,
 )
 from .companions import CompanionService
 from .action_service import ActionService
@@ -793,6 +794,7 @@ class Service(
                 event_id=event.get("event_id", ""),
                 attack_ready=event.get("combat_attack_ready") == 1,
                 party_option=event.get("party_option", ""),
+                field_orders=event.get("field_orders"),
             )
             self.director_chat(npc, player, event)
             profile["story"] = story.context(event.get("story"))
@@ -807,6 +809,27 @@ class Service(
                 profile["personal_items"] = items
             # In a fight there is no ordinary dialogue turn. Only an explicit
             # leader order matching the live offer may take this local path.
+            field = event.get("field_orders")
+            if isinstance(field, dict) and (state.get("combat") or field.get("combat")):
+                _, plan = field_orders.choices(
+                    self, profile, state, profile["_combat_turn"], speech, combat=True
+                )
+                if (
+                    plan
+                    and event.get("listener")
+                    and not masked
+                    and not guardrails.input_reason(speech)
+                    and not self.validation.check(speech, "input")
+                    and time.monotonic() - state["seen"] <= 3
+                ):
+                    self.command(
+                        npc,
+                        "field_order",
+                        listener=event["listener"],
+                        order_action=plan,
+                        order_event=event["event_id"],
+                    )
+                    return
             if items.get("leader") and (state.get("combat") or items["combat"]):
                 choice = personal_items.order(
                     items, personal_items.matches(items, speech, profile["name"])
@@ -874,7 +897,7 @@ class Service(
             if not state or time.monotonic() - state["seen"] > 3:
                 raise ValueError("NPC is not connected to the game")
             request = secrets.token_hex(12)
-            if kind in ("say", "item_order"):
+            if kind in ("say", "item_order", "field_order"):
                 fields["conversation_revision"] = self.conversation_revision
                 if not self.module_imports.allows(npc):
                     raise ValueError("This NPC currently uses original dialogue")

@@ -379,6 +379,7 @@ the instance's `config.json`, then restart Role Weaver:
 
 ```json
 "companion_inventory": {
+  "field_orders": true,
   "enabled": true,
   "radius": 20,
   "max_value": 10000,
@@ -390,14 +391,19 @@ The radius may be 3–40 metres; the value ceiling may be 0–100,000. The owner
 stay in the same area and within the errand radius plus two metres. Normal chat
 still uses the world's hearing and close-conversation ranges.
 
-Containers are **not approved by default**. Add up to 30 exact placeable tags to
-`containers` to allow a familiar to inspect and fetch from those containers.
-Only usable, unlocked, untrapped containers without OnOpen/OnUsed scripts qualify.
-First ask it to inspect the container; once it reaches and opens it, ask about
-the contents and choose an item. Setting integer local `rw_no_companion` to `1`
-on a loose item or container excludes it. No theft, lockpicking or scripted quest
-containers are enabled by these settings. Invalid settings disable inventory
-actions while leaving familiar chat available.
+With `field_orders` enabled (the default), the party leader can give recruits
+[spoken orders](PW-NPC-IMPROVEMENTS.md#party-orders). A familiar can also attempt
+locks and detected traps with the owner's movement, inventory and collect
+preferences enabled. Ordinary usable, non-plot chests are eligible when
+`containers` is empty. To restrict access, set a list of up to 30 exact
+placeable tags. Set the integer local `rw_no_companion` to 1 on an individual
+target to exclude it. For the previous familiar-only, approved-container
+behaviour, set `field_orders` to false. Invalid settings disable inventory actions.
+
+Only a plain, open chest can supply items. Scripted chests keep their original
+access and loot logic. Inspect first, then ask for a specific item. The
+companion must still be able to reach it. A familiar uses the owner's satchel
+and its existing exchange and delivery permissions.
 
 For the supplied throne-room demo chest, add `"rq_testchest"` to `containers`
 and restart the Role Weaver service. This approves that chest only; it does not

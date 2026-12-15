@@ -24,6 +24,7 @@ void RWCPIConfig(json cmd)
     SetLocalString(GetModule(),"rw_cpi_containers",JsonDump(tags));
     SetLocalInt(GetModule(),"rw_cpi_radius",radius);SetLocalInt(GetModule(),"rw_cpi_max_value",maximum);
     SetLocalInt(GetModule(),"rw_cpi_enabled",RWI(p,"enabled")==1);
+    SetLocalInt(GetModule(),"rw_cpi_field",RWI(p,"field_orders")==1);
 }
 
 // GetItemPossessor returns a bag item's *creature* owner on NWN, not its bag.
@@ -96,6 +97,8 @@ int RWCPIContainer(object familiar,object box)
         || GetArea(box)!=GetArea(familiar) || !LineOfSightObject(familiar,box) || GetDistanceBetween(familiar,box)>RWCPIRadius()
         || GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_OPEN)!="" || GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_USED)!="")return FALSE;
     json tags=JsonParse(GetLocalString(GetModule(),"rw_cpi_containers"));int i;
+    if(GetLocalInt(GetModule(),"rw_cpi_field") && JsonGetType(tags)==JSON_TYPE_ARRAY && JsonGetLength(tags)==0)
+        return !GetPlotFlag(box) && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_INVENTORYDISTURBED)=="";
     for(i=0;i<JsonGetLength(tags);i++)if(JsonGetString(JsonArrayGet(tags,i))==GetTag(box))return TRUE;
     return FALSE;
 }

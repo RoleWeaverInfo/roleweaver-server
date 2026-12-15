@@ -116,6 +116,7 @@ void main()
             RWCombatTick(npc);
             RWEncounterTick(npc);
             RWActionTick(npc);
+            if(GetLocalInt(npc,"rwo_busy"))ExecuteScript("rw_orders",npc);
             int offset=GetLocalInt(npc,"rw_slot_index");
             int urgent=GetIsInCombat(npc) || GetCurrentHitPoints(npc)*5<=GetMaxHitPoints(npc)*3;
             if(GetLocalInt(npc,"rw_use_pending") || (GetLocalString(npc,"rw_item_mode")=="auto"
@@ -200,6 +201,12 @@ void main()
             string kind = RWS(cmd, "kind");
             if(kind=="party_commit")ok=RWPartyCommit(npc,cmd);
             if(kind=="party_context"){RWPartyBanterPrepare(npc,cmd);continue;}
+            if(kind=="field_order" && RWS(cmd,"conversation_revision")==GetLocalString(m,"rw_talk_revision")
+                && (GetLocalString(npc,"rw_import_profile")=="" || RWS(cmd,"import_revision")==GetLocalString(npc,"rw_import_revision")))
+            {
+                SetLocalString(npc,"rwo_cmd",JsonDump(cmd));SetLocalString(npc,"rwo_job","start");
+                ExecuteScript("rw_orders",npc);ok=GetLocalInt(npc,"rwo_busy")!=0;
+            }
             if(kind=="item_order" && RWS(cmd,"conversation_revision")==GetLocalString(m,"rw_talk_revision")
                 && (GetLocalString(npc,"rw_import_profile")=="" || RWS(cmd,"import_revision")==GetLocalString(npc,"rw_import_revision")))
                 ok=RWCommitItem(npc,cmd);
@@ -307,6 +314,11 @@ void main()
                 if (GetIsObjectValid(listener) && RWCanHear(listener, npc, RWHearingRange()) && RWS(cmd,"conversation_revision") == GetLocalString(m,"rw_talk_revision") && GetStringLength(speech) > 0 && GetStringLength(speech) <= 1000)
                 {
                     ok = RWPublicSpeak(speech,npc);
+                    if(ok && RWS(cmd,"order_action")!="")
+                    {
+                        SetLocalString(npc,"rwo_cmd",JsonDump(cmd));SetLocalString(npc,"rwo_job","start");
+                        ExecuteScript("rw_orders",npc);
+                    }
                     if(ok && RWS(cmd,"party_action")!="")RWPartyPrompt(npc,listener,cmd);
                     if(ok && RWS(cmd,"item_action")!="")RWCommitItem(npc,cmd);
                     if(ok && RWS(cmd,"encounter_choice")!="")
