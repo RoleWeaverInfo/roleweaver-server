@@ -112,6 +112,57 @@ class FieldOrders(unittest.TestCase):
         self.assertEqual(self.options("open the nearest chest")[1], "order:5:open")
         self.assertFalse(self.options("don't open the door")[0])
 
+    def test_chest_trap_beats_nearer_floor_trap_and_door(self):
+        chest, door = self.view["targets"][:2]
+        chest.update(trap=1, personal=1)
+        door.update(trap=1)
+        self.view["targets"].append(
+            dict(kind="trap", name="Floor trap", metres=1, trap=1)
+        )
+        for line in (
+            "Mira, please disarm the trap on this chest",
+            "Disarm the trap on the chest",
+            "Remove the trap from that chest",
+            "Disable the chest",
+        ):
+            self.assertEqual(
+                self.options(line), (["order:0:disarm"], "order:0:disarm"), line
+            )
+        self.assertEqual(self.options("Disarm the floor trap")[1], "order:4:disarm")
+        self.assertFalse(self.options("Open the chest")[0])
+        self.assertFalse(self.options("Pick the lock on the chest")[0])
+        self.assertFalse(self.options("Don't disarm the trap on the chest")[0])
+
+    def test_search_named_chest_does_not_reveal_or_target_other_traps(self):
+        self.view["targets"].append(
+            dict(kind="trap", name="Floor trap", metres=2, trap=1)
+        )
+        self.assertEqual(
+            self.options("disarm the trap on this chest")[1], "order:0:disarm"
+        )
+        self.assertEqual(self.options("please disarm the trap")[1], "order:4:disarm")
+        self.assertFalse(self.options("can you see the trap on the chest?")[0])
+        self.assertFalse(self.options("check the chest for traps")[0])
+        self.view["targets"].append(
+            dict(kind="chest", name="Another chest", metres=7, trap=1)
+        )
+        self.assertEqual(
+            self.options("disarm the trap on this chest")[1], "order:5:disarm"
+        )
+
+    def test_followup_uses_recent_target_and_rechecks_trap(self):
+        chest = self.view["targets"][0]
+        chest.update(personal=1, focused=1)
+        self.assertEqual(self.options("pick the lock")[1], "order:0:unlock")
+        self.assertEqual(self.options("open it")[1], "order:0:open")
+        self.assertEqual(self.options("open the door")[1], "order:1:open")
+        chest["trap"] = 1
+        self.assertFalse(self.options("open it")[0])
+        self.assertEqual(self.options("disarm it")[1], "order:0:disarm")
+        chest.pop("focused")
+        chest["trap"] = 0
+        self.assertFalse(self.options("pick the lock")[1])
+
     def test_only_the_real_leader_offer(self):
         for key in ("dead", "combat", "possessed"):
             self.state[key] = 1

@@ -38,6 +38,24 @@ def recruitable(profile):
     return value
 
 
+def placement_home(value):
+    """Validate the optional spawn recorded independently of current position."""
+    if not isinstance(value, dict) or not value.get("area"):
+        raise ValueError("Invalid recruit home")
+    result = {}
+    for key in ("area", "area_tag"):
+        v = value.get(key)
+        if not isinstance(v, str) or len(v) > 256:
+            raise ValueError("Invalid recruit home area")
+        result[key] = v
+    for key in ("x", "y", "z", "facing"):
+        v = value.get(key)
+        if type(v) not in (int, float) or not -1e30 < v < 1e30:
+            raise ValueError("Invalid recruit home coordinates")
+        result[key] = float(v)
+    return result
+
+
 class Store:
     def __init__(self, path):
         self.lock = threading.RLock()
@@ -129,6 +147,8 @@ class Store:
                 "dead",
             )
         }
+        if "home" in value and clean["source"] != "bind":
+            clean["home"] = placement_home(value["home"])
         if value.get("creature") is not None:
             clean["creature"] = creature_build(value["creature"])
         with self.lock, self.db:

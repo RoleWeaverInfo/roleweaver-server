@@ -107,10 +107,9 @@ void main()
                 DeleteLocalInt(npc, "rw_was_possessed");
                 RWMode(npc, "paused");
             }
-            // Also clean up when NWN itself dismisses a recruit.
-            if(GetLocalInt(npc,"rw_recruited") && (!GetIsObjectValid(GetMaster(npc))
-                || GetMaster(npc)!=GetLocalObject(npc,"rw_recruit_owner")
-                || GetAssociateType(npc)!=ASSOCIATE_TYPE_HENCHMAN))RWPartyRelease(npc);
+            // Process a fallen owner before ordinary associate cleanup can
+            // forget who hired this actor or save the death site as a spawn.
+            if(GetLocalInt(npc,"rw_recruited") && RWPartyWatch(npc,tick))continue;
             RWTrDlgWatch(npc);
             RWNPCFightTick(npc);
             RWCombatTick(npc);

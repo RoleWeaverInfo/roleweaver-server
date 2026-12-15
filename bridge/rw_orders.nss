@@ -39,6 +39,10 @@ json RWOAdd(object n,json rows,string kind,object o,object box=OBJECT_INVALID)
     if(kind=="trap")row=JsonObjectSet(row,"name",JsonString("Floor trap"));
     if(kind=="chest" || kind=="door" || kind=="trap")
     {
+        if(GetLocalObject(n,"rwo_focus")==o && GetLocalObject(n,"rwo_focus_pc")==GetLocalObject(n,"rw_enc_chat_pc")
+            && GetLocalInt(n,"rwo_focus_until")>=GetLocalInt(GetModule(),"rw_tick"))
+            row=JsonObjectSet(row,"focused",JsonInt(1));
+        if(RWFieldPersonal(o))row=JsonObjectSet(row,"personal",JsonInt(1));
         row=JsonObjectSet(row,"open",JsonInt(GetIsOpen(o)));
         row=JsonObjectSet(row,"trap",JsonInt(RWFieldKnownTrap(n,GetLocalObject(n,"rw_enc_chat_pc"),o)));
     }
@@ -82,7 +86,7 @@ void RWOOffer(object n,object pc,int tick)
         {rows=RWOAdd(n,rows,"trap",o);traps++;}
         else if(type==OBJECT_TYPE_DOOR && doors<5 && RWFieldTarget(n,o))
         {rows=RWOAdd(n,rows,"door",o);doors++;}
-        else if(type==OBJECT_TYPE_PLACEABLE && chests<6 && GetHasInventory(o) && RWFieldTarget(n,o))
+        else if(type==OBJECT_TYPE_PLACEABLE && chests<6 && RWFieldTarget(n,o))
         {rows=RWOAdd(n,rows,"chest",o);chests++;}
     }
     SetLocalInt(n,"rwo_count",JsonGetLength(rows));
@@ -175,7 +179,7 @@ void RWOTick(object n,int tick)
     if(verb=="disarm" && GetLocalInt(n,"rw_field_phase")==1 && !GetIsObjectValid(target))
     {RWOEnd(n,pc,"The trap is gone now.");return;}
     if(!RWFieldVisible(n,target)){RWOEnd(n,pc,"I've lost sight of it.");return;}
-    if(verb!="disarm" && GetDistanceBetween(n,target)>2.5)return;
+    if((verb!="disarm" || GetObjectType(target)==OBJECT_TYPE_PLACEABLE) && GetDistanceBetween(n,target)>2.5)return;
     if(verb=="fetch" || verb=="take")
     {
         if(item==target)
@@ -228,11 +232,16 @@ void RWOStart(object n,object pc,int tick,json cmd)
         {
             if(verb!="open" && verb!="unlock" && verb!="disarm")return;
             if(kind=="trap" && verb!="disarm")return;
-            if(!RWFieldTarget(n,o) || (verb=="disarm" && !RWFieldKnownTrap(n,pc,o)))break;
+            if(!RWFieldTarget(n,o) || (verb=="disarm" && kind!="chest" && !RWFieldKnownTrap(n,pc,o)))break;
         }
         int current=GetCurrentAction(n);
         if(current!=ACTION_INVALID && current!=ACTION_FOLLOW && current!=ACTION_MOVETOPOINT
             && current!=ACTION_RANDOMWALK){SendMessageToPC(pc,GetName(n)+": Give me a moment first.");return;}
+        if(kind=="chest" || kind=="door")
+        {
+            SetLocalObject(n,"rwo_focus",o);SetLocalObject(n,"rwo_focus_pc",pc);
+            SetLocalInt(n,"rwo_focus_until",tick+90);
+        }
         SetLocalInt(n,"rwo_busy",tick+30);SetLocalInt(n,"rwo_stage",0);SetLocalInt(n,"rw_field_phase",0);
         SetLocalInt(n,"rwo_epoch",GetLocalInt(n,"rw_epoch"));SetLocalString(n,"rwo_session",GetLocalString(GetModule(),"rw_session"));
         SetLocalInt(n,"rwo_prior",GetLastAssociateCommand(n));SetLocalInt(n,"rwo_follow",current==ACTION_FOLLOW);
@@ -240,7 +249,7 @@ void RWOStart(object n,object pc,int tick,json cmd)
         SetLocalObject(n,"rwo_item",o);SetLocalString(n,"rwo_verb",verb);
         AssignCommand(n,ClearAllActions(TRUE));
         // Native disarm approaches the near edge. Never send the rogue to the centre of a trap.
-        if(verb!="disarm")AssignCommand(n,ActionMoveToObject(target,TRUE,1.5));
+        if(verb!="disarm" || kind=="chest")AssignCommand(n,ActionMoveToObject(target,TRUE,1.5));
         return;
     }
     SendMessageToPC(pc,GetName(n)+": I can't reach that now.");

@@ -16,6 +16,9 @@ void main()
     NWNX_Events_SubscribeEvent("NWNX_ON_STORE_REQUEST_SELL_AFTER","rw_shop_evt");
     NWNX_Events_SubscribeEvent("NWNX_ON_EXAMINE_OBJECT_BEFORE", "rw_tr_event");
     NWNX_Events_SubscribeEvent("NWNX_ON_CLIENT_DISCONNECT_BEFORE", "rw_tr_event");
+    // Observe the world's death event without replacing or skipping its handler.
+    NWNX_Events_SubscribeEvent("NWNX_ON_RUN_EVENT_SCRIPT_BEFORE","rw_party_death");
+    NWNX_Events_AddIDToWhitelist("NWNX_ON_RUN_EVENT_SCRIPT",EVENT_SCRIPT_MODULE_ON_PLAYER_DEATH);
     NWNX_Events_SubscribeEvent("NWNX_ON_ADD_ASSOCIATE_AFTER", "rw_cp_event");
     NWNX_Events_SubscribeEvent("NWNX_ON_REMOVE_ASSOCIATE_BEFORE", "rw_cp_event");
     NWNX_Events_SubscribeEvent("NWNX_ON_POSSESS_FAMILIAR_BEFORE", "rw_cp_event");

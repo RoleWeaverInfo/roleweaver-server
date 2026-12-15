@@ -11,13 +11,24 @@ int RWFieldVisible(object n,object o)
     return GetIsObjectValid(o) && !GetLocalInt(o,"rw_no_companion") && GetArea(n)==GetArea(o)
         && GetDistanceBetween(n,o)<=RWCPIRadius() && LineOfSightObject(n,o);
 }
+// Some PWs put personal treasure behind OnUsed on an empty placeable. The
+// builder must opt each supported OnUsed handler in, including any handler
+// installed by OnUnlock. This never grants inventory read or transfer access.
+int RWFieldPersonal(object o)
+{
+    if(GetObjectType(o)!=OBJECT_TYPE_PLACEABLE || GetHasInventory(o))return FALSE;
+    string hook=GetEventScript(o,EVENT_SCRIPT_PLACEABLE_ON_USED);
+    return hook!="" && GetLocalInt(GetModule(),"rw_party_use_"+hook)==1;
+}
 int RWFieldTarget(object n,object o)
 {
-    if(!RWFieldEnabled() || !RWFieldVisible(n,o) || GetPlotFlag(o))return FALSE;
+    if(!RWFieldEnabled() || !RWFieldVisible(n,o))return FALSE;
+    int personal=RWFieldPersonal(o);
+    if(GetPlotFlag(o) && !personal)return FALSE;
     if(GetObjectType(o)==OBJECT_TYPE_TRIGGER)
         return GetIsTrapped(o) && GetTrapActive(o) && GetTrapDetectedBy(o,n);
     if(GetObjectType(o)==OBJECT_TYPE_DOOR)return !GetIsObjectValid(GetTransitionTarget(o));
-    if(GetObjectType(o)!=OBJECT_TYPE_PLACEABLE || !GetHasInventory(o) || !GetUseableFlag(o))return FALSE;
+    if(GetObjectType(o)!=OBJECT_TYPE_PLACEABLE || (!GetHasInventory(o) && !personal) || !GetUseableFlag(o))return FALSE;
     // An explicit container list always narrows access, including party orders.
     json tags=JsonParse(GetLocalString(GetModule(),"rw_cpi_containers"));int i;
     for(i=0;i<JsonGetLength(tags);i++)
@@ -26,7 +37,7 @@ int RWFieldTarget(object n,object o)
 }
 int RWFieldPlain(object box)
 {
-    return GetObjectType(box)==OBJECT_TYPE_PLACEABLE
+    return GetObjectType(box)==OBJECT_TYPE_PLACEABLE && GetHasInventory(box)
         && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_OPEN)==""
         && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_USED)==""
         && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_INVENTORYDISTURBED)=="";
@@ -57,22 +68,30 @@ string RWFieldStep(object n,object pc,object o,string verb)
     if(!RWFieldTarget(n,o) || (verb!="disarm" && GetDistanceBetween(n,o)>2.5))return "I can't reach it from here.";
     if(RWFieldTrap(o))
     {
-        if(!RWFieldKnownTrap(n,pc,o))return "I can't safely work on that one.";
-        if(verb!="disarm")return "It's trapped. Shall I try to disarm it first?";
-        if(!GetTrapDisarmable(o) || !GetTrapDetectedBy(o,n) || GetSkillRank(SKILL_DISABLE_TRAP,n,TRUE)<1)
-            return "I can't disarm that trap.";
+        if(phase==1)return elapsed>=10?"I couldn't disarm it. Stand clear.":"";
+        int known=RWFieldKnownTrap(n,pc,o);
+        if(verb!="disarm")return known?"It's trapped. Shall I try to disarm it first?":"I can't safely work on that one.";
+        // The leader can point out an already discovered trap. Otherwise a
+        // specific request to check a visible chest needs a real Search roll.
+        if(!known && (GetObjectType(o)!=OBJECT_TYPE_PLACEABLE || GetDistanceBetween(n,o)>2.5
+            || !GetTrapDetectable(o) || !GetIsSkillSuccessful(n,SKILL_SEARCH,GetTrapDetectDC(o))))
+            return "I couldn't find a trap on it.";
+        if(!GetTrapDisarmable(o))return "I can't disarm that trap.";
+        if(GetSkillRank(SKILL_DISABLE_TRAP,n,TRUE)<1)return "I haven't learned how to disarm traps.";
         if(phase==0)
         {
             SetLocalInt(n,"rw_field_phase",1);SetLocalInt(n,"rw_field_at",tick);
             AssignCommand(n,ClearAllActions(TRUE));AssignCommand(n,ActionUseSkill(SKILL_DISABLE_TRAP,o));
         }
-        return elapsed>=10 && phase==1?"I couldn't disarm it. Stand clear.":"";
+        return "";
     }
     if(GetObjectType(o)==OBJECT_TYPE_TRIGGER)return "I'll leave that alone.";
-    if(verb=="disarm")return "There's no active trap there now.";
+    if(verb=="disarm")return "I couldn't find a trap on it.";
     if(GetLocked(o))
     {
-        if(GetLockKeyRequired(o) || !GetLockLockable(o))return "That lock needs a key.";
+        // Dynamically locked treasure may not support re-locking. NWN can
+        // still resolve Open Lock against its current lock and DC.
+        if(GetLockKeyRequired(o) || (!GetLockLockable(o) && !RWFieldPersonal(o)))return "That lock needs a key.";
         if(GetSkillRank(SKILL_OPEN_LOCK,n,TRUE)<1)return "I haven't learned to pick locks.";
         if(phase==0)
         {
@@ -85,6 +104,18 @@ string RWFieldStep(object n,object pc,object o,string verb)
         return "";
     }
     if(verb=="unlock")return "It's unlocked.";
+    if(RWFieldPersonal(o))
+    {
+        // Only the opening player can claim personal loot. OnUsed may never
+        // mark this object open. Do not force a GUI or inspect any private bag.
+        if(phase==4)return "The lock is clear. The contents are yours to check.";
+        if(GetDistanceBetween(pc,o)>2.0 || !LineOfSightObject(pc,o))
+            return "It's unlocked. Come stand beside the chest and ask me to open it again.";
+        if(GetCurrentAction(pc)!=ACTION_INVALID || IsInConversation(pc) || NWNX_Creature_GetIsBartering(pc))
+            return "It's unlocked. Finish what you're doing and try opening it.";
+        SetLocalInt(n,"rw_field_phase",4);
+        AssignCommand(pc,ActionInteractObject(o));return "";
+    }
     if(GetIsOpen(o))return "open";
     if(phase==3)return elapsed>=6?"It didn't open. You may have to try it yourself.":"";
     SetLocalInt(n,"rw_field_phase",3);SetLocalInt(n,"rw_field_at",tick);

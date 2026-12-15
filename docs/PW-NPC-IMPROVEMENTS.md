@@ -50,9 +50,20 @@ the world's normal henchman rules. Imported or manually bound world characters
 keep their own recruitment dialogue.
 
 **Updating an existing world** requires both the updated service and a rebuilt game
-bridge. Include the new `rw_party` source and compiled `rw_party_evt` script and
-recompile all bridge entry points, including any custom chat wrapper. An older
+bridge. Include `rw_party` and both compiled handlers (`rw_party_evt` and
+`rw_party_death`). Recompile all bridge entry points, including any custom chat wrapper. An older
 bridge cannot issue invitations. No additional AI call is needed to confirm one.
+
+When the player who hired a Role Weaver recruit dies, the recruit leaves
+the party and returns to its original spawn point. Find the same NPC there
+to recruit them again. They keep their inventory and current health.
+Other players' recruits, summons, familiars and the world's own scripted
+henchmen follow their usual rules. Ordinary dismissal leaves the NPC in place.
+
+Persistent spawns save their home separately from their
+current location. Older placements use their last saved location as home
+on first load. The bridge observes the player death event and leaves the
+world's own death and respawn scripts in charge.
 
 ## Companion quests and equipment
 
@@ -81,8 +92,11 @@ henchmen with Role Weaver conversations. Other players can still chat.
 - **“Pick the lock on that chest.”** Leaves it closed. **“Open the chest”**
   attempts the lock if necessary, then opens it and reports eligible contents.
   Follow with **“Bring me the potion”** or **“Pick up that book.”**
-- **“Disarm the trap.”** Works on detected traps on the floor, chests and
-  doors. Use **“Open the door”** separately. The companion needs the relevant
+- **“Disarm the trap on the chest.”** This singles out the chest even
+  beside a floor trap. Your companion can use your discovery or try Search
+  if the trap is still hidden. Ask **“Pick the lock”** and **“Open it”**
+  to continue with the same nearby chest. Use **“Disarm the floor trap”**
+  for a detected ground trap. Use **“Open the door”** separately. The companion needs the relevant
   skills and can fail. Ordinary locks can use thieves' tools. Key-only locks,
   plot objects and area transitions are excluded. For scripted treasure,
   stand next to the chest so NWN can run the normal player interaction.
@@ -213,6 +227,11 @@ and AI safeguard reviews share the provider adapter, usage tracking and existing
 validation. Claude requires its own API access; no key is supplied with the Addon.
 
 ## Playtest checklist
+
+- Recruit two NPCs, move into another area and let their owner die.
+  Check both NPCs at their original positions, their equipment and a fresh
+  invitation. A second player's recruit should still be following them.
+  Dismiss a recruit normally and confirm it stays where dismissed.
 
 - Enable recruitment on a new spawn and ask it to join. Cancel once, then accept.
   Verify one new henchman, travel and inventory access. Have a second player try

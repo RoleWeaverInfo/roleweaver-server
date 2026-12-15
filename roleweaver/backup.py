@@ -5,7 +5,7 @@ import math
 import re
 import time
 import secrets
-from .store import DEFAULT_NPC, recruitable
+from .store import DEFAULT_NPC, placement_home, recruitable
 from .module_limits import MAX_STORED_PROFILES
 from .authoring import BUILD_DEFAULTS, creature_build, faction_ids, validate_lore
 from . import (
@@ -219,6 +219,8 @@ def validate(data):
         if r.get("dead") not in (0, 1):
             raise ValueError("Invalid creature life state")
         q["dead"] = r["dead"]
+        if "home" in r and q["source"] != "bind":
+            q["home"] = placement_home(r["home"])
         if r.get("creature") is not None:
             q["creature"] = creature_build(r["creature"])
         result["placements"].append(q)

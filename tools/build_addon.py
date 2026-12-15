@@ -21,6 +21,7 @@ ENTRY_SCRIPTS = (
     "rw_cp_save",
     "rw_cp_menu_evt",
     "rw_party_evt",
+    "rw_party_death",
     "rw_chat",
     "rw_modulechat",
     "rw_possess",

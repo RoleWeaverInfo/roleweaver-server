@@ -4,9 +4,7 @@
 
 string RWPartyOption(object npc, object pc)
 {
-    string source=GetLocalString(npc,"rw_source");
-    if((source!="dm_temporary" && source!="dm_persistent" && source!="spawn")
-        || GetLocalString(npc,"rw_import_profile")!="" || GetLocalString(npc,"rw_live_owner")!=""
+    if(!RWPartySpawn(npc) || GetLocalInt(npc,"rw_party_return")
         || GetIsPC(npc) || GetIsDM(npc) || !GetIsPC(pc) || GetIsDM(pc)
         || GetIsDMPossessed(pc) || GetIsPossessedFamiliar(pc) || GetIsDMPossessed(npc)
         || GetLocalString(npc,"rw_mode")!="auto" || GetLocalInt(npc,"rw_combat_active")
@@ -98,8 +96,92 @@ void RWPartyRelease(object npc)
         && GetEventScript(npc,EVENT_SCRIPT_CREATURE_ON_HEARTBEAT)=="nw_ch_ac1")
         SetEventScript(npc,EVENT_SCRIPT_CREATURE_ON_HEARTBEAT,"nw_c2_default1");
     DeleteLocalInt(npc,"rw_recruit_stock_ai");
+    DeleteLocalInt(npc,"rw_party_return");
+    DeleteLocalInt(npc,"rw_party_retry");
     DeleteLocalInt(npc,"rw_recruited");
     DeleteLocalObject(npc,"rw_recruit_owner");
+}
+
+// Remember the exact owner even if NWN detaches a henchman during death.
+// Only inspect the existing bound slots. No area or creature search.
+void RWPartyFallen(object pc)
+{
+    object m=GetModule();
+    int i,count=GetLocalInt(m,"rw_count");
+    for(i=0;i<count;i++)
+    {
+        object npc=GetLocalObject(m,"rw_slot_"+IntToString(i));
+        if(GetIsObjectValid(npc) && GetLocalInt(npc,"rw_recruited")
+            && GetLocalObject(npc,"rw_recruit_owner")==pc && !GetLocalInt(npc,"rw_party_return"))
+            SetLocalInt(npc,"rw_party_return",1);
+    }
+}
+
+// TRUE skips regular activity while this actor is returning. Keep the same
+// object, inventory, spell uses and health. Never create a second recruit.
+int RWPartyWatch(object npc, int tick)
+{
+    object owner=GetLocalObject(npc,"rw_recruit_owner"), master=GetMaster(npc);
+    int stage=GetLocalInt(npc,"rw_party_return");
+    if(GetIsObjectValid(master) && (master!=owner || GetAssociateType(npc)!=ASSOCIATE_TYPE_HENCHMAN))
+    {
+        RWPartyRelease(npc);
+        return FALSE;
+    }
+    // Fallback for worlds without a death script. Bleeding out is not death.
+    if(!stage && GetIsObjectValid(owner) && GetIsPC(owner) && !GetIsDM(owner)
+        && GetIsDead(owner) && GetCurrentHitPoints(owner)<=-10)
+    {
+        stage=1;
+        SetLocalInt(npc,"rw_party_return",stage);
+    }
+    if(!stage)
+    {
+        if(!GetIsObjectValid(master))RWPartyRelease(npc);
+        return FALSE;
+    }
+    if(GetIsDMPossessed(npc))return TRUE;
+    location home=GetLocalLocation(npc,"rw_party_home");
+    object area=GetAreaFromLocation(home);
+    if(!RWPartySpawn(npc) || RWFind(GetLocalString(npc,"rw_id"))!=npc
+        || !GetIsObjectValid(area) || GetIsDead(npc))
+    {
+        RWPartyRelease(npc);
+        return FALSE;
+    }
+    if(stage==1)
+    {
+        if(GetIsObjectValid(owner) && GetLocalObject(owner,"rw_talk_target")==npc)RWEndTalk(owner);
+        DeleteLocalInt(npc,"rwo_busy");
+        DeleteLocalString(npc,"rwo_turn");
+        DeleteLocalString(npc,"rw_enc_chat_event");
+        DeleteLocalInt(npc,"rw_use_pending");
+        RWMode(npc,GetLocalString(npc,"rw_mode"));
+    }
+    else if(!GetIsObjectValid(master) && GetArea(npc)==area
+        && GetDistanceBetweenLocations(GetLocation(npc),home)<2.0)
+    {
+        RWPartyRelease(npc);
+        RWPlacement(npc);
+        RWState(npc);
+        return TRUE;
+    }
+    if(tick<GetLocalInt(npc,"rw_party_retry"))return TRUE;
+    if(stage>3)
+    {
+        WriteTimestampedLogEntry("Role Weaver: could not return recruit "+GetLocalString(npc,"rw_id")+" to its home.");
+        RWPartyRelease(npc);
+        return FALSE;
+    }
+    SetLocalInt(npc,"rw_party_return",stage+1);
+    SetLocalInt(npc,"rw_party_retry",tick+2);
+    if(GetIsObjectValid(master))RemoveHenchman(owner,npc);
+    if(!GetIsObjectValid(GetMaster(npc)))
+    {
+        AssignCommand(npc,ClearAllActions(TRUE));
+        AssignCommand(npc,JumpToLocation(home));
+    }
+    return TRUE;
 }
 
 // A confirmation is consumed once, and only after the service rechecks the profile.
