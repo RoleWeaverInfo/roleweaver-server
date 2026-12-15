@@ -22,6 +22,8 @@
     "enabled": true,
     "radius": 20,
     "max_value": 10000,
+    "container_access": "standard",
+    "personal_loot_handlers": [],
     "containers": []
   }
 }

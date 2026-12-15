@@ -14,7 +14,7 @@
       <label for="mi-user_dir">NWN user folder</label><input id="mi-user_dir">
       <label for="mi-content_root">HAK folder</label><input id="mi-content_root">
       <label for="mi-source_dir">NWScript source folder (top-level .nss files)</label><input id="mi-source_dir">
-      <label for="mi-area_scope">Pilot areas (optional, comma-separated area resource names)</label><input id="mi-area_scope" placeholder="acad_lobby,acad_train">
+      <label for="mi-area_scope">Pilot areas (optional, comma-separated area resource names)</label><input id="mi-area_scope" placeholder="town_square,market">
       <label for="mi-blueprint_scope">Additional spawned NPC blueprints for the pilot</label><input id="mi-blueprint_scope" placeholder="hen_bim,militia">
       <p>Leave pilot areas empty to review the whole cast. A pilot includes residents and their matching blueprints; other areas keep their original conversations.</p>
     </details>

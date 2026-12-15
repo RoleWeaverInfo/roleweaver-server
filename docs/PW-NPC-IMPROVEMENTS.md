@@ -131,11 +131,9 @@ Rebuild `rw_init` and the bridge handlers so both events are registered.
 
 Ask an AI companion about your current objectives or what to try next. The shared
 story-context hook now also serves familiars. A world adapter must supply only the
-speaking owner's reached journal entries. The Frozen North adapter reads native
-per-character SQL quest state when a message arrives, includes only the exact
-reached entry, and bounds context size. Missing context means unknown; it does not
-grant knowledge of future objectives or secret quest definitions. Other worlds
-need an adapter for their own quest storage.
+speaking owner's reached journal entries. Use the [world settings guide](WORLD-SETTINGS.md)
+to connect your own journal. Without a hook, the companion has no verified
+journal context. The world's quest scripts still decide progression.
 
 For an AI-enabled recruited henchman, ask **“Show me your inventory”** or
 **“Let me change your equipment.”** The reply can open NWN's native associate
@@ -168,7 +166,7 @@ henchmen with Role Weaver conversations. Other players can still chat.
   spellbook. Spontaneous casters share uses by spell level. Spent slots require
   normal rest or preparation. A request never grants a spell or replenishes uses.
 - **“Heal me”** prefers a kit outside combat, then a healing spell. **“Cast
-  Cure Light Wounds on Bim”** requests a particular spell. Potions are for
+  Cure Light Wounds on Tomas”** requests a particular spell. Potions are for
   the drinker. Use the inventory panel to take a potion for yourself.
 - **“Cast Magic Missile on the skeleton.”** Choose a visible, unambiguous
   enemy creature. Harmful spells cannot be ordered against a player or
@@ -218,7 +216,7 @@ with nearby AI NPCs using the same area budget. Following, combat, player dialog
 and DM control still take priority. Disable **Talk** or **Receive conversations**
 per NPC, or set the area to Off to stop ambient chatter.
 
-For a directed exchange, try “Ask Bim how he is doing” or “Please speak with Bim.”
+For a directed exchange, try “Ask Tomas how he is doing” or “Please speak with Tomas.”
 The approved visit carries the requested topic to the speaker; the recipient
 receives the spoken question, not the player's private history. Familiars use
 their existing bounded ask-and-report visits. Simply speaking another NPC's name
@@ -260,8 +258,7 @@ Recruited AI companions following the same player can discuss a reached quest,
 comment on visible surroundings, or share a small detail of their own established
 background. Topics rotate between exchanges. Their current journal is requested
 only when an exchange starts and checked again before each line is delivered.
-The Frozen North adapter supplies this information. Other worlds need a
-read-only story-context adapter. Progression remains under the original scripts.
+Quest discussion requires a read-only story-context hook. Progression remains under the original scripts.
 
 Both speakers remember delivered lines in a persistent conversation history scoped
 to that player's party. They can refer back to shared interests, personal stories
@@ -300,8 +297,8 @@ validation. Claude requires its own API access; no key is supplied with the Addo
   to hire or dismiss the same NPC. Turn recruitment off, dismiss as the original
   leader and check that a fresh invitation is unavailable.
 
-- Check clothing on Academy residents and that original gear is retained.
-- Recruit Bim through his original dialogue, then ask about a reached quest and
+- Check clothing on converted residents and that original gear is retained.
+- Recruit a native henchman through his original dialogue, then ask about a reached quest and
   request his inventory. Test transfers, equipment changes, dismissal and distance.
 - Summon a familiar and ask about the same quest before and after native progress.
 - Use a second player to speak to the familiar by name. Verify social replies,

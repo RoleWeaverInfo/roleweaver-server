@@ -53,7 +53,7 @@ def main():
         home / ".cache",
         home / ".bash_history",
         home / "native.tar.gz",
-        home / "RoleWeaver-Demo-1.1.0.tar.gz",
+        home / "RoleWeaver-Demo-1.2.0.tar.gz",
         home / "install-guest.sh",
         home / "build-install.log",
         Path("/var/lib/cloud"),

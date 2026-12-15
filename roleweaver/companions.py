@@ -86,6 +86,7 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
         now = time.monotonic()
         if now - self.companion_config_sent < 3:
             return
+        inventory = companion_inventory.configured(self.config)
         # Consent stays game-side, per current familiar. This only enables the feature.
         self.companion_send(
             dict(
@@ -108,11 +109,9 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                     receivers=self.companion_visit_receivers(),
                 ),
                 inventory=dict(
-                    companion_inventory.configured(self.config),
-                    enabled=int(companion_inventory.configured(self.config)["enabled"]),
-                    field_orders=int(
-                        companion_inventory.configured(self.config)["field_orders"]
-                    ),
+                    inventory,
+                    enabled=int(inventory["enabled"]),
+                    field_orders=int(inventory["field_orders"]),
                 ),
             )
         )

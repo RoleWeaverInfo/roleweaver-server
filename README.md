@@ -5,20 +5,24 @@ world-text translation to **Neverwinter Nights: Enhanced Edition servers running
 NWNX:EE**. It runs alongside your game server. Server owners and DMs use its browser
 dashboard; players interact through the normal NWN:EE client.
 
-**Version 1.1.0** brings [Module Conversion](docs/MODULE-CONVERSION.md) to existing
-persistent worlds. Review dialogue and scripts, choose who can speak with AI, and
-test a converted copy while keeping native quests and shops. The update also adds
-[companion and NPC improvements](docs/PW-NPC-IMPROVEMENTS.md) and Anthropic Claude.
+**Version 1.2.0** adds [recruitable adventurers, party orders and lasting NPC
+memories](docs/PW-NPC-IMPROVEMENTS.md). Companions can use their own supplies,
+attempt locks and traps, and stay with fallen players while they wait for help.
+The game bridge splits work across smaller jobs on busy servers.
+
+Use [Module Conversion](docs/MODULE-CONVERSION.md) to test a copy of your world.
+[World settings](docs/WORLD-SETTINGS.md) explains how to keep custom loot, quests
+and stores under your existing scripts. Upgrade the service and game bridge together.
 
 ## Choose a download
 
 | Package | Purpose | Instructions |
 | --- | --- | --- |
-| [RoleWeaver-Server-Addon-1.1.0.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.1.0/RoleWeaver-Server-Addon-1.1.0.tar.gz) | Install directly on an existing Linux NWN/NWNX host | [Server add-on setup](START_ADDON.md) |
-| [RoleWeaver-Remote-Installer-1.1.0.zip](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.1.0/RoleWeaver-Remote-Installer-1.1.0.zip) | Configure the Linux host from Windows with the bundled Add-on | `README.txt` inside the ZIP |
-| [RoleWeaver-Demo-1.1.0.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.1.0/RoleWeaver-Demo-1.1.0.tar.gz) | Explore the editable Linux demo | [Demo setup](START_DEMO.md) |
+| [RoleWeaver-Server-Addon-1.2.0.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.2.0/RoleWeaver-Server-Addon-1.2.0.tar.gz) | Install directly on an existing Linux NWN/NWNX host | [Server add-on setup](START_ADDON.md) |
+| [RoleWeaver-Remote-Installer-1.2.0.zip](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.2.0/RoleWeaver-Remote-Installer-1.2.0.zip) | Configure the Linux host from Windows with the bundled Add-on | `README.txt` inside the ZIP |
+| [RoleWeaver-Demo-1.2.0.tar.gz](https://github.com/RoleWeaverInfo/roleweaver-server/releases/download/v1.2.0/RoleWeaver-Demo-1.2.0.tar.gz) | Explore the editable Linux demo | [Demo setup](START_DEMO.md) |
 
-[All 1.1.0 downloads and checksums](https://github.com/RoleWeaverInfo/roleweaver-server/releases/tag/v1.1.0)
+[All 1.2.0 downloads and checksums](https://github.com/RoleWeaverInfo/roleweaver-server/releases/tag/v1.2.0)
 
 On Linux, extract the archive and follow **START_HERE.md**. Run **bash setup.sh**
 for terminal setup or **bash setup.sh gui** for guided server setup. On Windows,
@@ -79,7 +83,7 @@ activities, fair area rotation and a bounded waiting queue. See [NPC capacity](d
 
 ## Documentation and feedback
 
-- [Documentation index](docs/README.md), [release notes](docs/releases/1.1.0.md)
+- [Documentation index](docs/README.md), [release notes](docs/releases/1.2.0.md)
 - [Demo walkthrough](demo/PLAYTEST.md), [editing the demo](demo/CUSTOMIZE.md)
 - [Guided setup and upgrades](docs/GUIDED_SETUP.md)
 - [Developer setup](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), [contributing](CONTRIBUTING.md)

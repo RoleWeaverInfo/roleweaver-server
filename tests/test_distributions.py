@@ -58,6 +58,21 @@ class DistributionTests(unittest.TestCase):
                     {n: hashlib.sha256(b).hexdigest() for n, b in entries.items()},
                 )
                 self.assertIn("START_HERE.md", entries)
+                self.assertFalse(
+                    any(name.startswith("integrations/") for name in entries)
+                )
+                for files in (package_release.ROOT / "integrations").glob(
+                    "*/source-only.txt"
+                ):
+                    self.assertFalse(
+                        set(files.read_text().splitlines()) & entries.keys()
+                    )
+                policy = json.loads(entries["config.example.json"])[
+                    "companion_inventory"
+                ]
+                self.assertEqual(policy["container_access"], "standard")
+                self.assertEqual(policy["personal_loot_handlers"], [])
+                self.assertNotIn(b"rw_party_use_", entries["bridge/rw_init.nss"])
                 for name, raw in entries.items():
                     if name.endswith((".sh", ".service")):
                         self.assertNotIn(b"\r\n", raw, name)

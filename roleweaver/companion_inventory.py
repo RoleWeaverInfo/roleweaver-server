@@ -10,13 +10,19 @@ import time
 from . import companion_preferences, inventory, perception
 
 DEFAULT = dict(
-    enabled=True, field_orders=True, radius=20, max_value=10000, containers=[]
+    enabled=True,
+    field_orders=True,
+    radius=20,
+    max_value=10000,
+    containers=[],
+    container_access="standard",
+    personal_loot_handlers=[],
 )
 
 
 def policy(value=None):
     if value is None:
-        return dict(DEFAULT, containers=[])
+        return dict(DEFAULT, containers=[], personal_loot_handlers=[])
     if not isinstance(value, dict) or set(value) - set(DEFAULT):
         raise ValueError("Invalid companion inventory settings")
     result = dict(DEFAULT, **value)
@@ -27,6 +33,21 @@ def policy(value=None):
     for field, low, high in (("radius", 3, 40), ("max_value", 0, 100000)):
         if type(result[field]) is not int or not low <= result[field] <= high:
             raise ValueError(f"Companion inventory {field} must be {low}–{high}")
+    if result["container_access"] not in ("standard", "tagged", "off"):
+        raise ValueError("Choose standard, tagged or off for container_access")
+    handlers = result["personal_loot_handlers"]
+    if (
+        not isinstance(handlers, list)
+        or len(handlers) > 30
+        or any(
+            not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_]{1,16}", name)
+            for name in handlers
+        )
+        or len({name.lower() for name in handlers}) != len(handlers)
+    ):
+        raise ValueError(
+            "Choose up to 30 distinct loot script resrefs without extensions"
+        )
     tags = result["containers"]
     if (
         not isinstance(tags, list)
@@ -41,7 +62,11 @@ def policy(value=None):
         or len(set(tags)) != len(tags)
     ):
         raise ValueError("Choose up to 30 distinct approved container tags")
-    return dict(result, containers=list(tags))
+    return dict(
+        result,
+        containers=list(tags),
+        personal_loot_handlers=[name.lower() for name in handlers],
+    )
 
 
 def configured(config):
@@ -49,7 +74,13 @@ def configured(config):
         return policy(config.get("companion_inventory"))
     except ValueError:
         # A mistyped permission must not turn on broader access or stop chat.
-        return dict(DEFAULT, enabled=False, containers=[])
+        return dict(
+            DEFAULT,
+            enabled=False,
+            containers=[],
+            container_access="off",
+            personal_loot_handlers=[],
+        )
 
 
 def context(event, config):

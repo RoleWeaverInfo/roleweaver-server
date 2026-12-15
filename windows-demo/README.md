@@ -35,7 +35,7 @@ disk layout differs from the portable package; do not mix their runtime folders.
 
 ## Original development prototype
 
-This prototype runs the Linux Role Weaver Demo 1.1.0 inside QEMU on Windows,
+This prototype runs the Linux Role Weaver Demo 1.2.0 inside QEMU on Windows,
 using **TCG software emulation**. It does not require WSL2, Hyper-V, Docker,
 or an installed Linux VM manager. An installed NWN:EE game client is still needed.
 

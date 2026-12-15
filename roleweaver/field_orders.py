@@ -101,11 +101,17 @@ def choices(app, profile, state, turn, speech, combat=False):
     ):
         return [], ""
     access, collect = _ACCESS.search(line), _COLLECT.search(line)
+    policy = companion_inventory.configured(app.config)
+    chests = policy["container_access"] != "off" and (
+        policy["container_access"] != "tagged" or bool(policy["containers"])
+    )
     offered, matches = [], []
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             continue
         kind, metres = row.get("kind"), row.get("metres")
+        if kind in ("chest", "inside") and not chests:
+            continue
         name = label(row.get("name"))
         if type(metres) is not int or not 0 <= metres <= 40 or not name:
             continue

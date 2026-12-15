@@ -57,6 +57,44 @@ class CargoContextTests(unittest.TestCase):
                     cargo.configured(dict(companion_inventory=bad))["enabled"]
                 )
 
+    def test_personal_loot_is_opt_in_and_per_world(self):
+        self.assertEqual(cargo.policy()["container_access"], "standard")
+        self.assertEqual(cargo.policy()["personal_loot_handlers"], [])
+        cfg = dict(
+            container_access="tagged",
+            containers=["OakChest"],
+            personal_loot_handlers=["My_Loot", "2drop"],
+        )
+        first = cargo.policy(cfg)
+        self.assertEqual(first["personal_loot_handlers"], ["my_loot", "2drop"])
+        first["containers"].clear()
+        first["personal_loot_handlers"].append("third")
+        self.assertEqual(cargo.policy(cfg)["containers"], ["OakChest"])
+        self.assertEqual(cargo.policy()["personal_loot_handlers"], [])
+        for bad in (
+            "all",
+            ["*"],
+            ["foo.nss"],
+            ["a", "A"],
+            [""],
+            ["x" * 17],
+            ["é"],
+            [1],
+            [{}],
+            [f"h{i}" for i in range(31)],
+        ):
+            self.assertFalse(
+                cargo.configured(
+                    {"companion_inventory": {"personal_loot_handlers": bad}}
+                )["enabled"]
+            )
+        for mode in (True, {}, "yes", None):
+            self.assertFalse(
+                cargo.configured({"companion_inventory": {"container_access": mode}})[
+                    "enabled"
+                ]
+            )
+
     def test_only_public_rows_and_offered_ids_reach_model(self):
         view, choices = cargo.context(self.event(), {})
         self.assertTrue(view["available"])

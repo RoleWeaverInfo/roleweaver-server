@@ -12,11 +12,11 @@ if ! command -v nft >/dev/null; then
     sudo apt-get install -y nftables
 fi
 test -f native.tar.gz
-test -f RoleWeaver-Demo-1.1.0.tar.gz
+test -f RoleWeaver-Demo-1.2.0.tar.gz
 if [[ ! -d native ]]; then tar -xzf native.tar.gz; fi
 if [[ ! -d demo ]]; then
     mkdir demo
-    tar -xzf RoleWeaver-Demo-1.1.0.tar.gz -C demo --strip-components=1
+    tar -xzf RoleWeaver-Demo-1.2.0.tar.gz -C demo --strip-components=1
 fi
 cd demo
 if [[ ! -x .venv/bin/python ]]; then python3 -m venv .venv; fi

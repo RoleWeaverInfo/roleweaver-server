@@ -102,6 +102,17 @@ class FieldOrders(unittest.TestCase):
         self.assertEqual(cmd["order_action"], "order:3:fetch")
         self.assertEqual(cmd["action_choice"], "")
 
+    def test_disabled_chests_do_not_disable_other_orders(self):
+        for mode in ("off", "tagged"):
+            self.app.config["companion_inventory"] = dict(container_access=mode)
+            self.assertEqual(self.options("Open the chest"), ([], ""))
+            self.assertEqual(self.options("Open the door")[1], "order:1:open")
+            self.assertNotIn("order:2:fetch", self.options("Bring me the potion")[0])
+        self.app.config["companion_inventory"] = dict(
+            container_access="tagged", containers=["OakChest"]
+        )
+        self.assertEqual(self.options("Open the chest")[1], "order:0:open")
+
     def test_traps_and_ambiguity(self):
         self.view["targets"].append(
             dict(kind="trap", name="Floor trap", metres=4, trap=1)

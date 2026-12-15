@@ -11,14 +11,24 @@ int RWFieldVisible(object n,object o)
     return GetIsObjectValid(o) && !GetLocalInt(o,"rw_no_companion") && GetArea(n)==GetArea(o)
         && GetDistanceBetween(n,o)<=RWCPIRadius() && LineOfSightObject(n,o);
 }
-// Some PWs put personal treasure behind OnUsed on an empty placeable. The
-// builder must opt each supported OnUsed handler in, including any handler
-// installed by OnUnlock. This never grants inventory read or transfer access.
+// Opt in by script resref. The legacy module local remains independent of
+// the service list. Only the nearby player may interact with a scripted chest.
+int RWFieldHandler(string hook)
+{
+    if(hook=="")return FALSE;
+    if(GetLocalInt(GetModule(),"rw_party_use_"+hook)==1)return TRUE;
+    json handlers=JsonParse(GetLocalString(GetModule(),"rw_cpi_handlers"));int i;
+    for(i=0;i<JsonGetLength(handlers);i++)
+        if(JsonGetString(JsonArrayGet(handlers,i))==GetStringLowerCase(hook))return TRUE;
+    return FALSE;
+}
 int RWFieldPersonal(object o)
 {
-    if(GetObjectType(o)!=OBJECT_TYPE_PLACEABLE || GetHasInventory(o))return FALSE;
-    string hook=GetEventScript(o,EVENT_SCRIPT_PLACEABLE_ON_USED);
-    return hook!="" && GetLocalInt(GetModule(),"rw_party_use_"+hook)==1;
+    if(GetObjectType(o)!=OBJECT_TYPE_PLACEABLE)return FALSE;
+    string used=GetEventScript(o,EVENT_SCRIPT_PLACEABLE_ON_USED);
+    string opened=GetEventScript(o,EVENT_SCRIPT_PLACEABLE_ON_OPEN);
+    return (used!="" || opened!="") && (used=="" || RWFieldHandler(used))
+        && (opened=="" || RWFieldHandler(opened));
 }
 int RWFieldTarget(object n,object o)
 {
@@ -28,19 +38,8 @@ int RWFieldTarget(object n,object o)
     if(GetObjectType(o)==OBJECT_TYPE_TRIGGER)
         return GetIsTrapped(o) && GetTrapActive(o) && GetTrapDetectedBy(o,n);
     if(GetObjectType(o)==OBJECT_TYPE_DOOR)return !GetIsObjectValid(GetTransitionTarget(o));
-    if(GetObjectType(o)!=OBJECT_TYPE_PLACEABLE || (!GetHasInventory(o) && !personal) || !GetUseableFlag(o))return FALSE;
-    // An explicit container list always narrows access, including party orders.
-    json tags=JsonParse(GetLocalString(GetModule(),"rw_cpi_containers"));int i;
-    for(i=0;i<JsonGetLength(tags);i++)
-        if(GetTag(o)!="" && JsonGetString(JsonArrayGet(tags,i))==GetTag(o))return TRUE;
-    return JsonGetType(tags)==JSON_TYPE_ARRAY && JsonGetLength(tags)==0;
-}
-int RWFieldPlain(object box)
-{
-    return GetObjectType(box)==OBJECT_TYPE_PLACEABLE && GetHasInventory(box)
-        && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_OPEN)==""
-        && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_USED)==""
-        && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_INVENTORYDISTURBED)=="";
+    return GetObjectType(o)==OBJECT_TYPE_PLACEABLE && GetUseableFlag(o)
+        && (personal || RWFieldPlain(o)) && RWCPITagAllowed(o);
 }
 int RWFieldTrap(object o){return GetIsTrapped(o) && GetTrapActive(o);}
 int RWFieldKnownTrap(object n,object pc,object o)
@@ -124,15 +123,6 @@ string RWFieldStep(object n,object pc,object o,string verb)
         AssignCommand(n,ClearAllActions(TRUE));AssignCommand(n,ActionOpenDoor(o));
     }
     else if(RWFieldPlain(o))AssignCommand(o,ActionPlayAnimation(ANIMATION_PLACEABLE_OPEN));
-    else
-    {
-        // Scripted treasure can depend on the actual player. NPC interaction
-        // alone does not open a loot window. Never force the window or move a
-        // distant player. Use normal interaction only for an idle, adjacent PC.
-        if(GetDistanceBetween(pc,o)>2.0 || !LineOfSightObject(pc,o) || GetCurrentAction(pc)!=ACTION_INVALID
-            || IsInConversation(pc) || GetEventScript(o,EVENT_SCRIPT_PLACEABLE_ON_USED)!="")
-            return "It's unlocked. You'll need to open it yourself.";
-        AssignCommand(pc,ActionInteractObject(o));
-    }
+    else return "You'll need to open that yourself.";
     return "";
 }

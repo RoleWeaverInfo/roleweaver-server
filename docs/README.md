@@ -1,9 +1,10 @@
 # Documentation
 
-[New in 1.1.0](releases/1.1.0.md) · [Convert a persistent world](MODULE-CONVERSION.md) · [Player and DM commands](COMMANDS.md)
+[New in 1.2.0](releases/1.2.0.md) · [Convert a persistent world](MODULE-CONVERSION.md) · [Player and DM commands](COMMANDS.md)
 
 ## Install and run
 
+- [World settings, loot policies and upgrade checks](WORLD-SETTINGS.md)
 - [Demo setup](../START_DEMO.md)
 - [Existing-server setup](../START_ADDON.md)
 - [Guided setup, updates and rollback](GUIDED_SETUP.md)
@@ -37,7 +38,7 @@
 
 ## Release and development reference
 
-- [Release notes](releases/1.1.0.md), [review record](releases/1.1.0-review.md)
+- [Release notes](releases/1.2.0.md), [review record](releases/1.2.0-review.md)
 - [Version 1.0.1 notes](releases/1.0.1.md) · [Version 1.0.0 notes](releases/1.0.0.md)
 - [Packaging](DISTRIBUTIONS.md), [checklist](RELEASE_CHECKLIST.md), [roadmap](ROADMAP.md)
 - [Developer setup](DEVELOPMENT.md), [architecture](ARCHITECTURE.md), [contributing](../CONTRIBUTING.md)

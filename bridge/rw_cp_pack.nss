@@ -17,6 +17,23 @@ void RWCPIConfig(json cmd)
     for(i=0;i<JsonGetLength(tags);i++)
         if(JsonGetType(JsonArrayGet(tags,i))!=JSON_TYPE_STRING || GetStringLength(JsonGetString(JsonArrayGet(tags,i)))<1 || GetStringLength(JsonGetString(JsonArrayGet(tags,i)))>128)
         {SetLocalInt(GetModule(),"rw_cpi_enabled",FALSE);return;}
+    // Older services omit both fields. Replace the previous configuration
+    // as a unit so removing a handler takes effect on the next sync.
+    json access=JsonObjectGet(p,"container_access"),handlers=JsonObjectGet(p,"personal_loot_handlers");
+    string mode=JsonGetType(access)==JSON_TYPE_NULL?"standard":RWS(p,"container_access");
+    if(JsonGetType(handlers)==JSON_TYPE_NULL)handlers=JsonArray();
+    if((mode!="standard" && mode!="tagged" && mode!="off")
+        || JsonGetType(handlers)!=JSON_TYPE_ARRAY || JsonGetLength(handlers)>30)
+    {SetLocalInt(GetModule(),"rw_cpi_enabled",FALSE);return;}
+    for(i=0;i<JsonGetLength(handlers);i++)
+    {
+        json handler=JsonArrayGet(handlers,i);
+        if(JsonGetType(handler)!=JSON_TYPE_STRING || !RWValidID("a"+JsonGetString(handler)) || JsonGetString(handler)==""
+            || GetStringLength(JsonGetString(handler))>16)
+        {SetLocalInt(GetModule(),"rw_cpi_enabled",FALSE);return;}
+    }
+    SetLocalString(GetModule(),"rw_cpi_access",mode);
+    SetLocalString(GetModule(),"rw_cpi_handlers",JsonDump(handlers));
     string policy=JsonDump(p);
     if(policy!=GetLocalString(GetModule(),"rw_cpi_policy"))
         SetLocalInt(GetModule(),"rw_cpi_revision",GetLocalInt(GetModule(),"rw_cpi_revision")+1);
@@ -90,17 +107,32 @@ int RWCPIGround(object familiar,object item)
         && GetArea(item)==GetArea(familiar) && GetDistanceBetween(familiar,item)<=RWCPIRadius()
         && LineOfSightObject(familiar,item);
 }
+// The same world policy applies to party orders and familiar errands.
+int RWCPITagAllowed(object box)
+{
+    string mode=GetLocalString(GetModule(),"rw_cpi_access");
+    if(mode=="off" || GetLocalInt(box,"rw_no_companion"))return FALSE;
+    json tags=JsonParse(GetLocalString(GetModule(),"rw_cpi_containers"));int i;
+    if(JsonGetType(tags)!=JSON_TYPE_ARRAY)return FALSE;
+    if(!JsonGetLength(tags))return mode!="tagged" && GetLocalInt(GetModule(),"rw_cpi_field");
+    string name=GetTag(box);
+    for(i=0;name!="" && i<JsonGetLength(tags);i++)
+        if(JsonGetString(JsonArrayGet(tags,i))==name)return TRUE;
+    return FALSE;
+}
+int RWFieldPlain(object box)
+{
+    return GetObjectType(box)==OBJECT_TYPE_PLACEABLE && GetHasInventory(box) && !GetPlotFlag(box)
+        && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_OPEN)==""
+        && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_USED)==""
+        && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_INVENTORYDISTURBED)=="";
+}
 int RWCPIContainer(object familiar,object box)
 {
-    if(!GetIsObjectValid(box) || GetObjectType(box)!=OBJECT_TYPE_PLACEABLE || !GetHasInventory(box)
-        || GetLocalInt(box,"rw_no_companion") || !GetUseableFlag(box) || GetLocked(box) || GetIsTrapped(box)
-        || GetArea(box)!=GetArea(familiar) || !LineOfSightObject(familiar,box) || GetDistanceBetween(familiar,box)>RWCPIRadius()
-        || GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_OPEN)!="" || GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_USED)!="")return FALSE;
-    json tags=JsonParse(GetLocalString(GetModule(),"rw_cpi_containers"));int i;
-    if(GetLocalInt(GetModule(),"rw_cpi_field") && JsonGetType(tags)==JSON_TYPE_ARRAY && JsonGetLength(tags)==0)
-        return !GetPlotFlag(box) && GetEventScript(box,EVENT_SCRIPT_PLACEABLE_ON_INVENTORYDISTURBED)=="";
-    for(i=0;i<JsonGetLength(tags);i++)if(JsonGetString(JsonArrayGet(tags,i))==GetTag(box))return TRUE;
-    return FALSE;
+    return GetIsObjectValid(box) && RWFieldPlain(box) && RWCPITagAllowed(box)
+        && GetUseableFlag(box) && !GetLocked(box) && !GetIsTrapped(box)
+        && GetArea(box)==GetArea(familiar) && LineOfSightObject(familiar,box)
+        && GetDistanceBetween(familiar,box)<=RWCPIRadius();
 }
 int RWCPIRecipient(object familiar,object who)
 {

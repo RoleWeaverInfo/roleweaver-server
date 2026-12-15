@@ -99,7 +99,6 @@ FOLDERS = (
     "examples",
     "packaging",
     "addon",
-    "integrations",
 )
 FILES = (
     "CONTRIBUTING.md",
@@ -238,10 +237,23 @@ def package(output, kind="demo"):
         raise ValueError("Application and distribution versions must match")
     validate_demo_content((ROOT / "demo/content.json").read_bytes())
     guide = "START_DEMO.md" if kind == "demo" else "START_ADDON.md"
+    # World adapters can have cross-folder helpers and tests. Their manifests
+    # only exclude files. They cannot add resources to either distribution.
+    private_tools = {
+        name.strip()
+        for manifest in (ROOT / "integrations").glob("*/source-only.txt")
+        if not manifest.is_symlink() and not manifest.parent.is_symlink()
+        for name in manifest.read_text(encoding="utf-8").splitlines()
+        if name.startswith(("tools/", "tests/"))
+    }
     paths = [ROOT / name for name in (*FILES, "START_ADDON.md", guide)]
     for folder in (*FOLDERS, *(("demo",) if kind == "demo" else ())):
         paths.extend(
-            p for p in (ROOT / folder).rglob("*") if p.is_file() and source_file(p)
+            p
+            for p in (ROOT / folder).rglob("*")
+            if p.is_file()
+            and source_file(p)
+            and p.relative_to(ROOT).as_posix() not in private_tools
         )
     if kind == "addon":
         paths = [

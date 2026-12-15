@@ -383,6 +383,8 @@ the instance's `config.json`, then restart Role Weaver:
   "enabled": true,
   "radius": 20,
   "max_value": 10000,
+  "container_access": "standard",
+  "personal_loot_handlers": [],
   "containers": []
 }
 ```
@@ -405,21 +407,16 @@ access and loot logic. Inspect first, then ask for a specific item. The
 companion must still be able to reach it. A familiar uses the owner's satchel
 and its existing exchange and delivery permissions.
 
-**Personal loot chests.** Some worlds use a placeable without an inventory
-and create loot for each player in its OnUsed script. To allow companions
-to help with a particular handler, set a module integer local named
-`rw_party_use_<script resref>` to `1` at module load. For example, a world
-with a handler named `my_loot` would use
-`SetLocalInt(GetModule(), "rw_party_use_my_loot", TRUE)`. Register only
-trusted treasure handlers, including any replacement assigned after unlocking.
-This opts in every usable inventory-less placeable with that handler, even
-when the world marks it as plot for protection. Existing container tag limits
-and `rw_no_companion` still apply. Leave quest, key and puzzle handlers out.
+**Chest access** is configured per instance. Use `standard` for ordinary chests,
+`tagged` for an explicit list (an empty list blocks all), or `off` to block
+companion chest interactions while keeping other field orders available.
+A tag alone never grants access to plot inventory or scripted loot.
 
-A companion can try a lock or disarm a trap spotted by its leader. For a
-personal chest, the player should stand beside it and be idle when asking
-the companion to open it. NWN runs the player's normal interaction. The
-world controls access and rewards. The companion cannot read private loot.
+**Personal loot** requires explicit approval. List the trusted script resrefs
+in `personal_loot_handlers`. Previous module-local approvals remain valid.
+Stand beside the chest and be idle when asking the companion to open it.
+The player interacts through NWN, and the world decides access and rewards.
+See [World settings](WORLD-SETTINGS.md) for the limits and a two-player check.
 
 For the supplied throne-room demo chest, add `"rq_testchest"` to `containers`
 and restart the Role Weaver service. This approves that chest only; it does not

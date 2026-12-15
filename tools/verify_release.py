@@ -57,6 +57,12 @@ def inspect_distribution(raw, kind):
         "START_HERE.md",
         "RELEASE_NOTES.md",
         "bridge/rw_slots.nss",
+        "bridge/rw_locks.nss",
+        "bridge/rw_orders.nss",
+        "bridge/rw_party_death.nss",
+        "bridge/rw_tick.nss",
+        "roleweaver/recollection.py",
+        "docs/WORLD-SETTINGS.md",
         "roleweaver/static/module-conversion.js",
         module,
     }
@@ -69,6 +75,14 @@ def inspect_distribution(raw, kind):
         raise ValueError(f"{label} is missing: " + ", ".join(sorted(missing)))
     if {n for n in content if n.lower().endswith(".mod")} != {module}:
         raise ValueError(f"{label} contains unexpected modules")
+    if any(
+        name.startswith("integrations/")
+        or name.lower().endswith((".hak", ".sav", ".bic", ".db", ".sqlite3"))
+        for name in content
+    ):
+        raise ValueError(f"{label} contains external world data")
+    if b"rw_party_use_" in content["bridge/rw_init.nss"]:
+        raise ValueError(f"{label} enables custom loot scripts at module startup")
     release = json.loads(content["RELEASE.json"])
     version = release.get("version")
     if (

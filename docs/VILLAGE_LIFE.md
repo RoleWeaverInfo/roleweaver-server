@@ -25,7 +25,7 @@ turn. A third line never starts another exchange or resets the timers.
 
 Residents can pick up a detail from their last ten delivered lines together.
 They can recognize a name after an introduction or repeated two-way conversation.
-Before then, a gesture such as `*smiles at Bim*` can show who is listening.
+Before then, a gesture such as `*smiles at Tomas*` can show who is listening.
 The service reuses saved dialogue and needs no separate AI call to track familiarity.
 Private party discussions stay with that player's party.
 

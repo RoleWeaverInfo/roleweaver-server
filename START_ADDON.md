@@ -4,6 +4,11 @@ Use the **Server Add-on** package on the Linux account that owns your NWN/NWNX
 server. Your module, HAKs, plugins and launcher stay in their current folders.
 The Demo is a separate package.
 
+**Upgrading to 1.2.0?** Back up your instance and rebuild the bridge, including
+your event wrappers. Review [world settings and loot policies](docs/WORLD-SETTINGS.md)
+before enabling companion actions. For worlds with custom loot, start with
+`container_access` set to `off` and test approved chests on a copy.
+
 Windows administrators may use the separate **Role Weaver Remote Installer**.
 Extract the full ZIP. The installer detects its bundled Linux archive, uploads it,
 opens the SSH tunnel and launches the same guided Linux setup automatically. See

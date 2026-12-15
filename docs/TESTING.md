@@ -28,4 +28,14 @@ Run `node tests/test_drafts.cjs` and `node tests/test_companion_templates.cjs`
 for browser draft recovery. Use the NPC roster, slot management and model selection
 checks in the same folder (`test_npc_roster.cjs`, `test_npc_slots.cjs` and
 `test_llm_dashboard.cjs`). Release checks also verify documentation links, clean
-seed data, distribution boundaries and checksums; see [the current review record](releases/1.1.0-review.md).
+seed data, distribution boundaries and checksums; see [the current review record](releases/1.2.0-review.md).
+
+## World settings
+
+Run `python -m unittest tests.test_companion_inventory tests.test_field_orders tests.test_distributions`.
+For an engine check, compile `tests/loot_policy_native.nss` against the bridge
+and NWNX headers. Set it as the module load script in a disposable copy of the
+editable demo with other module events cleared. Look for 15 `RW_LOOT_TEST PASS`
+lines and `RW_LOOT_TEST FINISHED` with no failures. This checks eligibility
+and policy changes. Test your actual loot payouts with two players as described
+in [World settings](WORLD-SETTINGS.md).
