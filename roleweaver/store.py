@@ -1,6 +1,7 @@
 """SQLite persistence for profiles, conversations, lore, and placement records."""
 
 import json
+from . import recollection
 import math
 import re
 import sqlite3
@@ -76,6 +77,9 @@ class Store:
           player TEXT NOT NULL, text TEXT NOT NULL, created REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, npc TEXT NOT NULL,
           player TEXT NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, created REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS message_thread ON messages(npc,player,created);
+        CREATE TABLE IF NOT EXISTS npc_recall (npc TEXT NOT NULL, player TEXT NOT NULL,
+          summary TEXT NOT NULL, updated REAL NOT NULL, PRIMARY KEY(npc,player));
         CREATE TABLE IF NOT EXISTS story_visits (npc TEXT NOT NULL, player TEXT NOT NULL,
           visit TEXT NOT NULL, first_message INTEGER NOT NULL, PRIMARY KEY(npc,player));
         CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, created REAL NOT NULL);
@@ -215,12 +219,15 @@ class Store:
             )
             return cursor.rowcount > 0
 
-    def message(self, npc, player, speaker, text):
+    def message(self, npc, player, speaker, text, *, heard=None):
         with self.lock, self.db:
+            created = time.time()
             cursor = self.db.execute(
                 "INSERT INTO messages(npc,player,speaker,text,created) VALUES (?,?,?,?,?)",
-                (npc, player, speaker, text[:4000], time.time()),
+                (npc, player, speaker, text[:4000], created),
             )
+            if heard is not None and speaker == "npc" and player:
+                recollection.delivered(self, npc, player, heard, text, created)
             # Keep a bounded recent transcript. Curated memories are independent.
             self.db.execute(
                 "DELETE FROM messages WHERE npc=? AND id NOT IN (SELECT id FROM messages WHERE npc=? ORDER BY id DESC LIMIT 2000)",
@@ -304,7 +311,13 @@ class Store:
 
     def delete(self, npc):
         with self.lock, self.db:
-            for table in ("messages", "memories", "placements"):
+            for table in (
+                "messages",
+                "memories",
+                "placements",
+                "npc_recall",
+                "story_visits",
+            ):
                 self.db.execute("DELETE FROM " + table + " WHERE npc=?", (npc,))
             self.db.execute("DELETE FROM npcs WHERE id=?", (npc,))
             for entry in self.access_lore():

@@ -7,7 +7,15 @@ before speech. No NPC chat event can recursively start another conversation.
 
 import secrets
 import time
-from . import ambient, provider, safeguards, guardrails, perception, party_banter
+from . import (
+    recollection,
+    ambient,
+    provider,
+    safeguards,
+    guardrails,
+    perception,
+    party_banter,
+)
 
 
 class CheckinService:
@@ -418,6 +426,22 @@ class CheckinService:
                     []
                     if item.get("party")
                     else self.store.memories(speaker, "npc:" + listener)
+                )
+            if not item.get("scene") and (item.get("party") or item.get("ambient")):
+                key = (
+                    party_banter.thread(item["party_scope"], listener)
+                    if item.get("party")
+                    else "npc:" + listener
+                )
+                profile["recollection"] = recollection.recall(
+                    self.store,
+                    speaker,
+                    key,
+                    history[-2]["text"] if len(history) > 1 else "",
+                    policy,
+                    self.validation,
+                    peer=True,
+                    recent=history,
                 )
             profile = safeguards.scrub_tree(profile, policy)
             memories = safeguards.scrub_tree(memories, policy)

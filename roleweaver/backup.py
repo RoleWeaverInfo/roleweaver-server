@@ -10,6 +10,7 @@ from .module_limits import MAX_STORED_PROFILES
 from .authoring import BUILD_DEFAULTS, creature_build, faction_ids, validate_lore
 from . import (
     safeguards,
+    recollection,
     conversation,
     npc_slots,
     actions,
@@ -176,6 +177,7 @@ def validate(data):
                     raise ValueError("Invalid speaker")
                 q["speaker"] = r["speaker"]
             result[table].append(q)
+    result["npc_recall"] = recollection.validate(data.get("npc_recall", []), ids)
     placements = (
         data.get("placements", []) if data["version"] == 1 else data.get("placements")
     )
@@ -306,6 +308,12 @@ def export(store, salt):
             safeguards=safeguards.settings(json.loads(policy[0]) if policy else None),
             access_lore=store.access_lore(),
             placements=store.placements(),
+            npc_recall=[
+                dict(r, summary=json.loads(r["summary"]))
+                for r in store.db.execute(
+                    "SELECT * FROM npc_recall ORDER BY npc,player"
+                )
+            ],
             created=time.time(),
             identity_salt=salt,
             npcs=store.list_npcs(),
@@ -392,6 +400,8 @@ def replace(store, data):
             "npcs",
             "messages",
             "memories",
+            "npc_recall",
+            "story_visits",
             "world_lore",
             "world_documents",
             "placements",
@@ -427,6 +437,13 @@ def replace(store, data):
                 + ")",
                 [tuple(r[k] for k in columns) for r in data[table]],
             )
+        store.db.executemany(
+            "INSERT INTO npc_recall VALUES (?,?,?,?)",
+            [
+                (r["npc"], r["player"], json.dumps(r["summary"]), r["updated"])
+                for r in data.get("npc_recall", [])
+            ],
+        )
         for p in data.get("placements", []):
             store.db.execute(
                 "INSERT INTO placements VALUES (?,?,?,?)",

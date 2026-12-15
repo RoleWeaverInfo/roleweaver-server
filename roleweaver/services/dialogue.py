@@ -8,6 +8,7 @@ import time
 from .. import (
     provider,
     guardrails,
+    recollection,
     safeguards,
     actions,
     merchants,
@@ -327,6 +328,18 @@ class DialogueService:
                         )
                     if planned_action:
                         profile["planned_action"] = planned_action
+                if not live_run:
+                    profile["recollection"] = recollection.recall(
+                        self.store,
+                        npc,
+                        player,
+                        speech,
+                        policy,
+                        self.validation,
+                        display_name=display_name,
+                        cutoff=self.name_privacy_cutoff,
+                        recent=history,
+                    )
                 with provider.observe_requests(
                     self.usage.recorder(npc, "dialogue", request_config)
                 ):
@@ -458,6 +471,17 @@ class DialogueService:
                     ),
                     price_stamp=price_stamp,
                 )
+                # Keep the original line only on the server until delivery is
+                # confirmed. Never send recall metadata to the game.
+                if (
+                    not live_run
+                    and not blocked
+                    and not input_reason
+                    and decision == "allow"
+                    and text != guardrails.FALLBACK
+                    and request in self.pending
+                ):
+                    self.pending[request]["heard"] = speech
                 if party:
                     recruitment.remember(
                         self, npc, listener, request, action_choice, turn, state

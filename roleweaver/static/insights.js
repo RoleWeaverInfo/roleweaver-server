@@ -45,6 +45,29 @@
       host.append(el('h3','Lore access'));
       for(const item of d.access_lore)source(host,item.title+' · '+(item.available?'Included':'Excluded'),item.text,item.reason+(item.available?' · Disclosure: '+(item.disclosure||'May discuss naturally.'):'')+' · Edit in Lore Access.');
       if(!d.access_lore.length)host.append(el('p','No additional lore entries.'));
+      if (d.player) {
+        const a=d.automatic||{};
+        host.append(el('h3','Remembered together'),el('p','Automatic memory for this conversation only. DM notes and the current journal take priority.','insight-muted'));
+        if (a.name) source(host,'Introduced as',a.name,'Name offered in conversation',true);
+        if (a.travelled) source(host,'Travelled together',(a.places||[]).join(' · ')||'Party membership confirmed','Recent places visited together',true);
+        if (a.exchanges) host.append(el('p',a.exchanges+' remembered replies'));
+        for (const item of [...(a.notes||[])].reverse()) {
+          source(host,item.kind[0].toUpperCase()+item.kind.slice(1),item.text,item.speaker==='npc'?'This NPC said':'The other speaker said');
+        }
+        if (a.name||a.travelled||a.exchanges||a.notes?.length) {
+          const clear=el('button','Clear automatic memory');
+          clear.type='button';
+          clear.onclick=async()=>{
+            if(!allowRefresh()||!confirm('Clear the learned name, travel history and reminders for this conversation? Recent chat, DM notes and older backups remain.'))return;
+            clear.disabled=true;
+            try {
+              await api('recollection-clear',{npc:d.npc,player:d.player});
+              if(seq===knowledgeSequence)await knowledge();
+            } catch(err){$('ki-status').textContent=err.message;clear.disabled=false;}
+          };
+          host.append(clear);
+        } else host.append(el('p','No automatic reminders saved for this conversation.','insight-muted'));
+      }
       host.append(el('h3','DM-curated memories'),el('p',`Showing ${d.memories.length} of ${d.memory_total} applicable memories. Requests use the newest ${d.memory_limit}, combining shared and selected-player memories.`,'insight-muted'));
       for(const memory of d.memories){
         const row=source(host,memory.player?'Selected player memory':'Shared NPC memory',memory.text,new Date(memory.created*1000).toLocaleString(),true);

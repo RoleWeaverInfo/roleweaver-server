@@ -1,6 +1,7 @@
 """DM inspection uses the same lore audience and context limits as generation."""
 
 from .authoring import visible_lore
+from . import recollection
 
 
 def inspect_knowledge(store, npc, player=""):
@@ -13,8 +14,9 @@ def inspect_knowledge(store, npc, player=""):
             for r in store.db.execute(
                 """SELECT player,MAX(created) AS last_seen FROM (
           SELECT player,created FROM messages WHERE npc=? UNION ALL SELECT player,created FROM memories WHERE npc=?
+          UNION ALL SELECT player,updated FROM npc_recall WHERE npc=?
           ) WHERE player!='' GROUP BY player ORDER BY last_seen DESC""",
-                (npc, npc),
+                (npc, npc, npc),
             )
         ]
         if player and player not in {r["player"] for r in people}:
@@ -82,6 +84,7 @@ def inspect_knowledge(store, npc, player=""):
             ],
             access_lore=lore,
             memories=memories,
+            automatic=recollection.load(store, npc, player) if player else {},
             memory_total=total,
             memory_limit=30,
             history=history,

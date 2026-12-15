@@ -17,6 +17,7 @@ from . import (
     companion_preferences,
     companion_templates,
     guardrails,
+    recollection,
     nearby,
     perception,
     companion_hearing,
@@ -223,6 +224,11 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                         pending.get("conversation", pending["npc"]),
                         "npc",
                         pending["text"],
+                        heard=(
+                            pending.get("topic")
+                            if pending["text"] != guardrails.FALLBACK
+                            else None
+                        ),
                     )
                     self.companion_visit_started(event["request"], pending)
                 return
@@ -382,6 +388,15 @@ class CompanionService(CompanionVisitService, CompanionAdminService):
                 )
                 history = safeguards.scrub_tree(
                     self.store.transcript(npc, conversation, 16), policy
+                )
+                profile["recollection"] = recollection.recall(
+                    self.store,
+                    npc,
+                    conversation,
+                    speech,
+                    policy,
+                    self.validation,
+                    recent=history,
                 )
                 history.append(dict(speaker="player", text=speech, created=time.time()))
                 memories = safeguards.scrub_tree(

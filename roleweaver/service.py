@@ -19,6 +19,7 @@ from . import (
     perception,
     nearby,
     party_banter,
+    recollection,
     recruitment,
     personal_items,
     field_orders,
@@ -505,6 +506,30 @@ class Service(
                     self.salt,
                     event.get("party_owner_key", ""),
                 )
+                # Use the same private character reference as direct speech.
+                # A bridge observation records travel, never a proposed invitation.
+                owner = event.get("party_owner_key", "")
+                if (
+                    profile
+                    and event.get("player_companion") == 1
+                    and self.states[npc]["party_identity"]
+                    and not event.get("live_owner")
+                    and not event.get("possessed")
+                    and not event.get("dead")
+                    and (
+                        previous.get("party_identity")
+                        != self.states[npc]["party_identity"]
+                        or previous.get("area_resref") != event.get("area_resref")
+                        or previous.get("session") != event.get("session")
+                        or not previous.get("player_companion")
+                    )
+                ):
+                    recollection.travelled(
+                        self.store,
+                        npc,
+                        hashlib.sha256((self.salt + owner).encode()).hexdigest()[:24],
+                        event.get("area") or "",
+                    )
                 if event.get("import_profile"):
                     self.module_imports.sync(npc, event)
                 self.states[npc]["combat_phase"] = event.get("combat_phase", "")
@@ -709,7 +734,11 @@ class Service(
                 elif pending and pending["kind"] == "say" and event.get("ok") == 1:
                     if not pending.get("transient"):
                         self.store.message(
-                            pending["npc"], pending["player"], "npc", pending["text"]
+                            pending["npc"],
+                            pending["player"],
+                            "npc",
+                            pending["text"],
+                            heard=pending.get("heard"),
                         )
                     if pending.get("action_choice"):
                         try:

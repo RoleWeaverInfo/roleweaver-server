@@ -9,6 +9,7 @@ import secrets
 import time
 from .. import backup, safeguards, conversation, companion_admin, companion_templates
 from ..knowledge import inspect_knowledge
+from .. import recollection
 
 
 class WorldService:
@@ -118,6 +119,26 @@ class WorldService:
                 inspect_knowledge(self.store, npc, player),
                 encounter=self.encounter_context(npc),
             )
+
+    def clear_recollection(self, npc, player):
+        if not isinstance(player, str) or not player:
+            raise ValueError("Select one conversation first")
+        with self.lock, self.store.lock, self.store.db:
+            self.store.get(npc)
+            if not recollection.load(self.store, npc, player):
+                raise ValueError("No automatic memory for this conversation")
+            if (
+                npc in self.busy
+                or npc in self.companion_work
+                or any(
+                    p.get("npc") == npc
+                    for p in (*self.pending.values(), *self.companion_pending.values())
+                )
+            ):
+                raise ValueError("Wait for the current interaction to finish")
+            recollection.save(self.store, npc, player, dict(through=time.time()))
+            self.generations[npc] = self.generations.get(npc, 0) + 1
+        return {"ok": True}
 
     def edit_memory(self, npc, memory, text):
         self.store.get(npc)
