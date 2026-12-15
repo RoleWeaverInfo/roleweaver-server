@@ -274,8 +274,8 @@ def package(output, kind="demo"):
             ROOT / "demo/world/YourWorld_Fixed.mod"
         ).read_bytes()
         contents["addon/example-world/content.json"] = (
-            ROOT / "demo/content.json"
-        ).read_bytes().replace(b"\r\n", b"\n")
+            (ROOT / "demo/content.json").read_bytes().replace(b"\r\n", b"\n")
+        )
     contents["START_HERE.md"] = contents[guide]
     notes = f"docs/releases/{VERSION}.md"
     contents["RELEASE_NOTES.md"] = contents[notes]
